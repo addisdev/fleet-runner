@@ -28,6 +28,19 @@ a CI job fails when they disagree.
   the night starts and handed to the join flow as a `MAESTRO_*` shell
   variable; a failed flow's text has such values blanked out.
 
+### Fixed
+
+- **Explore's big-text card ran at default text size.** Conditions were
+  handed out by the card's place in the night's order, which moves with the
+  day's changes and what ran last, so the HomeLake big-text card ran under
+  `dark` at font scale 1.0 while another card got the large text. A mission
+  card can now name its own `conditions` (applied together: display settings
+  as one device change), and the big-text card runs under `large-text` and
+  `dark`. On Android the app's own process is checked for the font scale once
+  it is up, and a mission whose app is not at it fails at setup ("large text
+  did not take"). Candidates are now replayed under the mission's condition
+  rather than after it was put back.
+
 ## [0.9.7] — 2026-11-23
 
 ### Added

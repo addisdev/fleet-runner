@@ -78,6 +78,12 @@ export type LoopDeps = {
    * Resolves true when the model is back.
    */
   rewarm?(why: string): Promise<boolean>;
+  /**
+   * Called once the app is up after its reset and setup flow, before the model
+   * starts or a replay runs: throws when the app is not under the mission's
+   * condition (the app running at font scale 1.0 on a large-text mission).
+   */
+  verifyCondition?(): Promise<void>;
 };
 
 /** A candidate finding: something a check saw, not yet replayed. */
@@ -249,6 +255,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     const err = await runFlow(actuator.target, resolveFlow(m.setup_flow), path.join(d.runDir, "maestro"), { APP_ID: appId, ...d.setupEnv }, 180_000);
     if (err) throw new Error(`setup flow ${m.setup_flow} failed: ${err.slice(-200)}`);
   }
+  if (d.verifyCondition) await d.verifyCondition();
   await actuator.crashes(appId);
 
   const conv = new Conversation(
@@ -648,6 +655,7 @@ export async function confirm(
         const err = await runFlow(d.actuator.target, resolveFlow(m.setup_flow), path.join(d.runDir, "maestro"), { APP_ID: d.appId, ...d.setupEnv }, 180_000);
         if (err) { notes.push(`attempt ${k + 1}: setup failed`); continue; }
       }
+      if (d.verifyCondition) await d.verifyCondition();
       await d.actuator.crashes(d.appId);
       await replayThrough(d.actuator, d.appId, r.executed, c.upTo, m.launch_args);
       const hit = await checkAgain(c, d);

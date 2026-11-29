@@ -10,6 +10,7 @@
   "screens": ["TodayScreen", "Trends", "AgentsScreen", "AgentsBoard", "Money", "Theme"],
   "setup_flow": "homelake-android/join-demo.yaml",
   "launch_args": ["e2eScreenshots=true"],
+  "conditions": ["large-text", "dark"],
   "block": [
     "\\bturn (on|off)\\b",
     "\\bswitch\\b",
