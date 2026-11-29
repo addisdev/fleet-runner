@@ -37,6 +37,7 @@ file. `<app>` is the job's `app_key`.
 | `block` | | Extra patterns this card must not touch, as case-insensitive regular expressions over the control's label |
 | `setup_flow` | | A Maestro flow, relative to the flows directory, run after reset to sign in |
 | `launch_args` | | Launch arguments. See [below](#launch-arguments) |
+| `conditions` | | Conditions this card always runs under, together: `["large-text", "dark"]`. Overrides the job's [rotation](job.md#conditions). Same names as `params.conditions`; an unknown one makes the card a problem |
 | `check` | | A bench card's end state. See [bench cards](#bench-cards) |
 
 ## Writing a good card
