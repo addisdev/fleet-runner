@@ -41,7 +41,7 @@ import { admit, isTailnetAddress, normaliseIp, whois } from "./tailnet.js";
 import { firstArtifactSha, settleWaiters, type DepSettlement } from "./api/mutations.js";
 import { announce } from "./announce.js";
 import { closingStatus, type Closing } from "./skip.js";
-import { forgetStaleSimulators, retireRokuIpDuplicate } from "./registry-hygiene.js";
+import { forgetStaleSimulators, heldByWiredHost, retireRokuIpDuplicate } from "./registry-hygiene.js";
 import { deviceReservations, enqueueJob, matchingDevices, resolveLatestBuild, type JobSpec } from "./queue.js";
 import { reservationAllows } from "./reserved.js";
 import { authOf, authWarnings, provenanceOf, registerAuth } from "./auth.js";
@@ -549,6 +549,10 @@ app.post("/devices/register", async (req, reply) => {
   // predates the field must not silently become permanent, or a CI runner's
   // ghost outlives the run it was made for.
   const ttlS = b.ttl_s === undefined ? null : b.ttl_s;
+  // A phone cabled to one Mac and seen over Wi-Fi by another stays with the
+  // cable. See heldByWiredHost in registry-hygiene.ts.
+  const heldBy = heldByWiredHost(b.device_id, (b.descriptor ?? {}) as Record<string, unknown>);
+  if (heldBy) return { ok: true, held_by: heldBy };
   db.prepare(
     `INSERT INTO devices (device_id, descriptor, pools, capabilities, last_net, ttl_s, last_seen)
      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))

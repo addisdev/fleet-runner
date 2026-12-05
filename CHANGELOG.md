@@ -30,6 +30,16 @@ a CI job fails when they disagree.
 
 ### Fixed
 
+- **An iPhone stays with the Mac it is cabled to.** Every Mac on the same
+  Apple account sees a phone over Wi-Fi, and each executor registered what it
+  saw every minute with the last writer winning, so the two iPhones cabled to
+  ultra flipped to the dev MacBook and back about every thirty seconds, and a
+  host job routed by `attached_to` could be claimed by the laptop. Physical
+  iPhones now report `transport` (`wired` or `localNetwork`), and a report that
+  is not wired, from another host, leaves the row alone while the wired host
+  has reported within three minutes; the register call answers
+  `{ok: true, held_by}`. A wired host that goes quiet longer hands the row back.
+  Executors older than the field count as not wired. (collector, executor)
 - **Explore's big-text card ran at default text size.** Conditions were
   handed out by the card's place in the night's order, which moves with the
   day's changes and what ran last, so the HomeLake big-text card ran under
