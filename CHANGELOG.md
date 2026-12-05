@@ -16,6 +16,8 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+## [0.9.8] — 2026-12-05
+
 ### Added
 
 - **HomeLake Android joins the night's explore.** A job spec
@@ -27,6 +29,13 @@ a CI job fails when they disagree.
   The demo household's invite is read from a file on the executor host when
   the night starts and handed to the join flow as a `MAESTRO_*` shell
   variable; a failed flow's text has such values blanked out.
+
+- **Jerv joins the explore missions.** Six mission cards under
+  `collector/examples/missions/jerv/` for Jerv's Android lab night (sign-in gate,
+  first ride signed out, known-ground ride, Play signed out, Report a rider,
+  Settings) and a sign-in setup flow, meant for the screenshots build
+  `com.taylab.jerv.shots`, where every write is refused. The Report card reads a
+  Jerv test account from the Keychain (service `fleet-ui-test`). (#122)
 
 ### Fixed
 
@@ -1777,7 +1786,8 @@ The first public release, when the project was still four repositories.
   that starts a throwaway collector on a spare port so it never touches a live
   fleet's history.
 
-[Unreleased]: https://github.com/addisdev/fleet-runner/compare/v0.9.7...HEAD
+[Unreleased]: https://github.com/addisdev/fleet-runner/compare/v0.9.8...HEAD
+[0.9.8]: https://github.com/addisdev/fleet-runner/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/addisdev/fleet-runner/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/addisdev/fleet-runner/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/addisdev/fleet-runner/compare/v0.9.4...v0.9.5
