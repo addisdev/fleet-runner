@@ -2985,6 +2985,28 @@ await runReasonChecks(check);
 runWebSigninChecks(check);
 runRegistryHygieneChecks(check);
 
+// An iPhone cabled to one Mac and seen over Wi-Fi by another stays with the
+// cable, through the real route (heldByWiredHost covers the rule itself).
+{
+  const PHONE = `smoke-wired-phone-${run}`;
+  const base = { model: "iPhone 16 Pro", os: "ios-27.2.1", soc: "iPhone17,1", kind: "device" };
+  const owner = async () => (await json("GET", `/api/v1/devices/${PHONE}`)).body?.descriptor?.attached_to;
+  await json("POST", "/devices/register", {
+    device_id: PHONE, descriptor: { ...base, attached_to: "smoke-ultra", attached_host: "ultra", transport: "wired" },
+  });
+  const wifi = await json("POST", "/devices/register", {
+    device_id: PHONE, descriptor: { ...base, attached_to: "smoke-laptop", attached_host: "MacBookPro", transport: "localNetwork" },
+  });
+  check("wired: a Wi-Fi report is answered ok and names the host that keeps the phone",
+    wifi.status === 200 && wifi.body?.ok === true && wifi.body?.held_by === "smoke-ultra", JSON.stringify(wifi.body));
+  check("wired: and the row still routes to the cabled host", (await owner()) === "smoke-ultra");
+  await json("POST", "/devices/register", {
+    device_id: PHONE, descriptor: { ...base, attached_to: "smoke-laptop", attached_host: "MacBookPro", transport: "wired" },
+  });
+  check("wired: a cable on the other Mac moves it", (await owner()) === "smoke-laptop");
+  await json("DELETE", `/api/devices/${PHONE}`);
+}
+
 // Where a host's Playwright lives and which Chromium it drives: the two
 // things a released executor on macOS 12 needed to run web work at all.
 await runBrowserChecks(check);

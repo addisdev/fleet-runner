@@ -15,6 +15,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { conditionProblem } from "./conditions.js";
 import type { Mission, Surface } from "./types.js";
 
 const run = promisify(execFile);
@@ -63,6 +64,19 @@ export function missionProblem(m: Partial<Mission>): string | null {
   }
   if (m.budget?.steps !== undefined && (!Number.isInteger(m.budget.steps) || m.budget.steps < 3 || m.budget.steps > 300)) {
     return "budget.steps must be an integer from 3 to 300";
+  }
+  if (m.conditions !== undefined) {
+    if (!Array.isArray(m.conditions) || m.conditions.length === 0 || m.conditions.some((c) => typeof c !== "string")) {
+      return "conditions must be a non-empty list of condition names";
+    }
+    for (const c of m.conditions) {
+      try {
+        const problem = conditionProblem(c);
+        if (problem) return problem;
+      } catch (e) {
+        return (e as Error).message;
+      }
+    }
   }
   return null;
 }

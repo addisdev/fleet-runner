@@ -71,7 +71,11 @@ conversation is built.
 ## Conditions
 
 `params.conditions` is a list; mission *k* of the night runs under condition
-*k mod n*.
+*k mod n*. Which card that is depends on the night's order, which moves with
+the day's changes and with what ran last, so a card that is *about* a
+condition names it in its own [`conditions`](missions.md#fields) and runs under
+that instead of the rotation (the HomeLake big-text card runs under
+`large-text` and `dark` every night).
 
 | Condition | What it sets | Where |
 |---|---|---|
@@ -83,6 +87,15 @@ conversation is built.
 | `network:<profile>` | `offline`, `offline-after-30s`, `3g` or `lossy` | Where [network shaping](../workloads/host.md) works |
 | `rotate` | Landscape | Android only |
 | `background` | Home and back halfway through the mission | Everywhere |
+
+A card's conditions apply together: display ones (`dark`, `large-text`,
+`bold-text`) as one change to the device, the others around it. The setting is
+read back before the app starts, the app is restarted under it, and the
+candidates' replays run under it too, so a label clipped at 2.0 text is
+replayed at 2.0. On Android, `large-text` is also checked once the app is up:
+the app's own process must report the font scale the device was set to
+(`dumpsys activity processes`), or the mission fails at setup with "large text
+did not take" instead of exploring default-size text.
 
 The model is told which condition is in force, and a language condition tells
 the judge which language to expect, so English left in a Spanish build is a
@@ -209,6 +222,7 @@ the harness's night queue runs `scripts/explore-night.ts` from the manifests in
 | `fleet-explore-builds` | 19 | none: `deploy/explore/nightly-builds.sh` builds GreenFolio iOS and Dozehound tvOS from `origin/develop` and uploads them |
 | `fleet-explore` | 20 | `explore-garden-ultra.json`, the bug garden on the Android emulator |
 | `fleet-explore-tv` | 85 | `explore-dozehound-tvos-ultra.json` and the two tvOS bench specs, on a tvOS simulator |
+| `fleet-explore-homelake` | 81 | `explore-homelake-android-ultra.json`, the HomeLake `.dev` debug build (uploaded by HomeLake's own `phone-first-run` night at 80) on the Android emulator, 100 minutes at most |
 | `fleet-explore-apple` | 86 | `explore-greenfolio-ios-ultra.json`, on an iOS simulator |
 
 A lower number runs earlier; the products' own night jobs sit between 20 and

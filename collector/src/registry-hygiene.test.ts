@@ -12,7 +12,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { closeDb, openDb } from "./db.js";
-import { declaredSimulator, forgetStaleSimulators, retireRokuIpDuplicate, rokuIpId, simulatorTtlDays } from "./registry-hygiene.js";
+import {
+  declaredSimulator, forgetStaleSimulators, heldByWiredHost, retireRokuIpDuplicate, rokuIpId, simulatorTtlDays, WIRED_HOLD_S,
+} from "./registry-hygiene.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
 
@@ -67,6 +69,37 @@ export function runRegistryHygieneChecks(check: Check) {
     check("roku: a device with no address retires nothing", retireRokuIpDuplicate("roku-X01600EMFRJ9", { model: "roku" }) === null);
     check("roku: nor does a phone that happens to report an ip",
       retireRokuIpDuplicate("988a1b3541354f565a", { ip: "192.168.50.22" }) === null && exists("roku-ip-192-168-50-22"));
+
+    // --- an iPhone cabled to ultra, also seen over Wi-Fi by the laptop ---
+    const seenAgo = (id: string, descriptor: Record<string, unknown>, secondsAgo: number) =>
+      db.prepare(
+        `INSERT OR REPLACE INTO devices (device_id, descriptor, pools, last_seen) VALUES (?, ?, '[]', datetime('now', ?))`,
+      ).run(id, JSON.stringify(descriptor), `-${secondsAgo} seconds`);
+    const PHONE = "0F72BFF3-696B-564C-9163-8E5462A1508E";
+    const base = { model: "iPhone 16 Pro", os: "ios-27.2.1", soc: "iPhone17,1", serial: PHONE, kind: "device" };
+    const ultra = { ...base, attached_to: "ultra-phone", attached_host: "ultra", transport: "wired" };
+    const laptopWifi = { ...base, attached_to: "mac-dev", attached_host: "MacBookPro", transport: "localNetwork" };
+    const laptopOld = { ...base, attached_to: "mac-dev", attached_host: "MacBookPro" };
+
+    check("wired: the hold is three minutes", WIRED_HOLD_S === 180);
+    check("wired: a device never seen is never held", heldByWiredHost("NEVER-SEEN", laptopWifi) === null);
+    seenAgo(PHONE, ultra, 30);
+    check("wired: a fresh wired row holds off another host's Wi-Fi report",
+      heldByWiredHost(PHONE, laptopWifi) === "ultra-phone");
+    check("wired: and a report from an executor too old to say how it sees the phone",
+      heldByWiredHost(PHONE, laptopOld) === "ultra-phone");
+    check("wired: the wired host's own report is always written", heldByWiredHost(PHONE, ultra) === null);
+    check("wired: so is the same host's report once its cable is out",
+      heldByWiredHost(PHONE, { ...ultra, transport: "localNetwork" }) === null);
+    check("wired: a second cable on another Mac is written (the newest cable wins)",
+      heldByWiredHost(PHONE, { ...laptopWifi, transport: "wired" }) === null);
+    seenAgo(PHONE, ultra, WIRED_HOLD_S + 60);
+    check("wired: a wired host silent past the hold lets the network host take the row",
+      heldByWiredHost(PHONE, laptopWifi) === null);
+    seenAgo(PHONE, laptopWifi, 10);
+    check("wired: a Wi-Fi row holds nothing", heldByWiredHost(PHONE, { ...ultra, transport: "localNetwork", attached_to: "x" }) === null);
+    seenAgo(PHONE, laptopOld, 10);
+    check("wired: nor does a row with no transport", heldByWiredHost(PHONE, laptopWifi) === null);
   } finally {
     closeDb();
     rmSync(dir, { recursive: true, force: true });

@@ -90,3 +90,42 @@ export function retireRokuIpDuplicate(deviceId: string, descriptor: Record<strin
   if (held) return null;
   return db.prepare("DELETE FROM devices WHERE device_id = ?").run(dup).changes > 0 ? dup : null;
 }
+
+/** How long a wired host's last report keeps a device's row from a host that only sees it over the network. */
+export const WIRED_HOLD_S = 180;
+
+/**
+ * The host that has this device on a cable, when that host must keep its row
+ * against the report in hand; null when the report may be written.
+ *
+ * A physical iPhone is visible to every Mac signed in to the same Apple
+ * account, over Wi-Fi, not only to the Mac it is cabled to. Each executor
+ * registers what it can see every minute and the upsert keeps the last writer,
+ * so in December 2026 the two phones cabled to ultra (`ultra-phone`) flipped
+ * to the dev MacBook (`mac-dev`) and back roughly every thirty seconds, and a
+ * host job routes by `attached_to` -- an iPhone job could be claimed by the
+ * laptop, across the house, over Wi-Fi.
+ *
+ * A wired report wins while it is fresh: a report that is not `wired`, from a
+ * different host, is dropped if the row says `wired` and was refreshed within
+ * `holdS`. The wired host reports every minute, so three minutes of silence
+ * means it lost the cable or went down, and the network host takes the row as
+ * before. The same host is never held off from its own row: an executor whose
+ * cable came out and still sees the phone over the network says so itself. A
+ * report with no `transport` at all -- an executor older than the field --
+ * counts as not wired, which is the safe side: it can only lose to a fresh
+ * wired report.
+ */
+export function heldByWiredHost(
+  deviceId: string, descriptor: Record<string, unknown>, holdS = WIRED_HOLD_S,
+): string | null {
+  if (descriptor.transport === "wired") return null;
+  const row = db.prepare(
+    "SELECT descriptor, (julianday('now') - julianday(last_seen)) * 86400 AS age_s FROM devices WHERE device_id = ?",
+  ).get(deviceId) as { descriptor: string; age_s: number | null } | undefined;
+  if (!row || row.age_s === null || row.age_s > holdS) return null;
+  const held = parse<Record<string, unknown>>(row.descriptor, {});
+  if (held.transport !== "wired") return null;
+  if (held.attached_to === descriptor.attached_to && held.attached_host === descriptor.attached_host) return null;
+  return typeof held.attached_to === "string" ? held.attached_to : "another host";
+}

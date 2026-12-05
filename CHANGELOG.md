@@ -16,6 +16,58 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+## [0.9.8] — 2026-12-05
+
+### Added
+
+- **HomeLake Android joins the night's explore.** A job spec
+  (`explore-homelake-android-ultra.json`), three mission cards under
+  `missions/homelake-android/` (a stranger who only uses the phone; a visitor
+  in the demo household; the same visit under big text and dark mode) and a
+  night-queue manifest, `fleet-explore-homelake` (priority 81, after
+  HomeLake's own phone-first-run upload), on the `fleet-explore-1` emulator.
+  The demo household's invite is read from a file on the executor host when
+  the night starts and handed to the join flow as a `MAESTRO_*` shell
+  variable; a failed flow's text has such values blanked out.
+  ([#149](https://github.com/addisdev/fleet-runner/pull/149))
+
+- **Jerv joins the explore missions.** Six mission cards under
+  `collector/examples/missions/jerv/` for Jerv's Android lab night (sign-in gate,
+  first ride signed out, known-ground ride, Play signed out, Report a rider,
+  Settings) and a sign-in setup flow, meant for the screenshots build
+  `com.taylab.jerv.shots`, where every write is refused. The Report card reads a
+  Jerv test account from the Keychain (service `fleet-ui-test`).
+  ([#122](https://github.com/addisdev/fleet-runner/pull/122))
+
+### Fixed
+
+- **An iPhone stays with the Mac it is cabled to.** Every Mac on the same
+  Apple account sees a phone over Wi-Fi, and each executor registered what it
+  saw every minute with the last writer winning, so the two iPhones cabled to
+  ultra flipped to the dev MacBook and back about every thirty seconds, and a
+  host job routed by `attached_to` could be claimed by the laptop. Physical
+  iPhones now report `transport` (`wired` or `localNetwork`), and a report that
+  is not wired, from another host, leaves the row alone while the wired host
+  has reported within three minutes; the register call answers
+  `{ok: true, held_by}`. A wired host that goes quiet longer hands the row back.
+  Executors older than the field count as not wired. (collector, executor;
+  [#152](https://github.com/addisdev/fleet-runner/pull/152))
+- **Explore's big-text card ran at default text size.** Conditions were
+  handed out by the card's place in the night's order, which moves with the
+  day's changes and what ran last, so the HomeLake big-text card ran under
+  `dark` at font scale 1.0 while another card got the large text. A mission
+  card can now name its own `conditions` (applied together: display settings
+  as one device change), and the big-text card runs under `large-text` and
+  `dark`. On Android the app's own process is checked for the font scale once
+  it is up, and a mission whose app is not at it fails at setup ("large text
+  did not take"). Candidates are now replayed under the mission's condition
+  rather than after it was put back.
+  ([#151](https://github.com/addisdev/fleet-runner/pull/151))
+- **HomeLake's join flow scrolls to its buttons.** Under large text the Join
+  buttons sit below the fold, so the demo-visitor card failed its setup on the
+  first ultra run; the flow now scrolls to each before tapping.
+  ([#150](https://github.com/addisdev/fleet-runner/pull/150))
+
 ## [0.9.7] — 2026-11-23
 
 ### Added
@@ -1742,7 +1794,8 @@ The first public release, when the project was still four repositories.
   that starts a throwaway collector on a spare port so it never touches a live
   fleet's history.
 
-[Unreleased]: https://github.com/addisdev/fleet-runner/compare/v0.9.7...HEAD
+[Unreleased]: https://github.com/addisdev/fleet-runner/compare/v0.9.8...HEAD
+[0.9.8]: https://github.com/addisdev/fleet-runner/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/addisdev/fleet-runner/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/addisdev/fleet-runner/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/addisdev/fleet-runner/compare/v0.9.4...v0.9.5

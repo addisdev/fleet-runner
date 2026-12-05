@@ -34,7 +34,7 @@ import { resolveFlow } from "../flows.js";
 import type { Job, Target, WorkloadCtx } from "../types.js";
 import { HostNotReadyError } from "./actuators/apple.js";
 import { actuatorFor } from "./actuators/index.js";
-import { conditionFor, parseConditions } from "./conditions.js";
+import { conditionsFor, parseConditions, type Condition } from "./conditions.js";
 import { toJpeg } from "./image.js";
 import { confirm, fingerprint, runMission, type Candidate, type Confirmed, type LoopDeps, type MissionResult } from "./loop.js";
 import { changedFiles, changedWords, loadMissions, orderMissions } from "./missions.js";
@@ -185,7 +185,8 @@ export function missingFlowVars(flow: string, env: Record<string, string>): stri
   let text = "";
   try { text = readFileSync(resolveFlow(flow), "utf8"); } catch { return [`the flow ${flow} itself`]; }
   const wanted = new Set([...text.matchAll(/\$\{(\w+)\}/g)].map((m) => m[1]).filter((v) => v !== "APP_ID"));
-  return [...wanted].filter((v) => !(v in env));
+  // `MAESTRO_*` shell variables reach a flow without being passed (see runFlow), so a host that has one set supplies it.
+  return [...wanted].filter((v) => !(v in env) && !(v.startsWith("MAESTRO_") && process.env[v]));
 }
 
 export function fileable(c: Confirmed): boolean {
@@ -381,9 +382,15 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
       for (const [k, m] of missions.entries()) {
         if (Date.now() > deadline - 3 * 60_000) break;
         if (!(await wardenRoom(ctx.log))) { missionLog.push({ id: m.id, skipped: "no room on this host" }); continue; }
-        const condName = p.bench ? "baseline" : conditions[k % conditions.length];
-        let cond;
-        try { cond = await conditionFor(condName, t); }
+        // A card that names its conditions runs under them; the rest take the
+        // night's rotation. The rotation alone follows the order the cards
+        // came out in, which moves with what changed today and what ran last,
+        // so on 11-29 the big-text card ran in dark mode at 1.0 and the
+        // phone-only card got the large text.
+        const condNames = p.bench ? ["baseline"] : m.conditions ?? [conditions[k % conditions.length]];
+        const condName = condNames.join("+");
+        let cond: Condition;
+        try { cond = await conditionsFor(condNames, t); }
         catch (e) { missionLog.push({ id: m.id, condition: condName, skipped: (e as Error).message }); continue; }
         const mission: Mission = {
           // The lab's own arguments first (device.ts), so every launch, relaunch
@@ -402,6 +409,7 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
           log: (msg) => ctx.log(`[${t.id}] ${msg}`), disabledVisual: disabled.visual, disabledChecks: disabled.checks, language: cond.language, hints,
           setupEnv, canRunFlows: t.platform === "android" || t.kind === "simulator", deadline,
           backgroundAt: cond.backgroundAt, rewarm,
+          ...(cond.verify ? { verifyCondition: () => cond.verify!(p.app_id) } : {}),
           onStep: async (step, obs) => {
             stepMs.push(Date.now() - lastStepAt);
             lastStepAt = Date.now();
@@ -412,10 +420,86 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
 
         ctx.log(`[${t.id}] mission ${m.id} (${condName})`);
         lastStepAt = Date.now();
-        let result: MissionResult;
+        // What follows a run: its trajectory, its row, and confirming and
+        // filing its candidates.
+        const afterRun = async (result: MissionResult): Promise<void> => {
+          lastRun[m.id] = new Date().toISOString();
+          // A mission the model server or the device cut off ran, but says
+          // nothing about the app or the model: not a completed mission and not
+          // a bench card. Its trajectory is still kept.
+          if (result.cutOff) {
+            totals.cutOff++;
+            ctx.log(`[${t.id}] mission ${m.id} cut off: ${result.cutOff.slice(0, 200)}`);
+          } else totals.missions++;
+          totals.steps += result.stats.steps;
+          totals.actions += result.stats.actions;
+          totals.misses += result.stats.misses;
+          totals.refused += result.stats.refused;
+          totals.candidates += result.candidates.length;
+          modelMs.push(...result.stats.modelMs);
+          promptTokens.push(...result.stats.promptTokens);
+          cachedTokens.push(...result.stats.cachedTokens);
+          if (result.bench) { totals.benchTotal++; if (result.bench.passed) totals.benchPassed++; }
+
+          const names = new Map<string, string>();
+          for (const s of result.steps) names.set(s.screen, map.byId(s.screen)?.name ?? s.screen);
+          writeFileSync(path.join(runDir, "trajectory.json"), JSON.stringify({
+            job: job.job_id, device: t.id, mission: m, condition: condName, stats: result.stats, answer: result.answer,
+            goal: result.goal, bench: result.bench, steps: result.steps, executed: result.executed,
+            candidates: result.candidates.map(({ screen, ...c }) => ({ ...c, screen: screen.id, screen_name: screen.name })),
+          }, null, 1));
+          const sheet = trajectorySheet({
+            title: `${appName}: ${m.title}`, subtitle: `${t.id} · ${condName} · ${result.stats.steps} steps · ended by ${result.stats.endedBy}`,
+            runDir, steps: result.steps, screenNames: names,
+          });
+          writeFileSync(path.join(runDir, "sheet.html"), sheet);
+          const runShas = {
+            trajectory: await ctx.uploadArtifact(path.join(runDir, "trajectory.json"), `explore-run-${job.job_id}-${m.id}.json`).catch(() => undefined),
+            sheet: await ctx.uploadArtifact(path.join(runDir, "sheet.html"), `explore-run-${job.job_id}-${m.id}.html`).catch(() => undefined),
+          };
+          missionLog.push({
+            id: m.id, condition: condName, steps: result.stats.steps, ended_by: result.stats.endedBy,
+            screens: result.stats.screensThisRun, new_screens: result.stats.newScreensEver, candidates: result.candidates.length,
+            misses: result.stats.misses, refused: result.stats.refusedByClass, goal: result.goal, bench: result.bench, answer: result.answer?.slice(0, 300),
+            ...(result.cutOff ? { cut_off: result.cutOff } : {}),
+            artifacts: runShas,
+          });
+
+          if (p.bench) return;
+
+          // --- confirm and file ---------------------------------------------------
+          const picked = pickCandidates(result.candidates, appKey, surface, p.confirm_per_mission ?? 6);
+          for (const { c, fp } of picked) {
+            if (Date.now() > deadline - 2 * 60_000) break;
+            const conf = await confirm(c, result, deps, p.replay_attempts ?? 2);
+            await ctx.postBeacon(job.job_id, t.id, { mission: m.id, replayed: c.check }).catch(() => {});
+            if (!fileable(conf)) { totals.notReproduced++; continue; }
+            if (newFiled >= newCap) { ctx.log(`[${t.id}] finding cap (${newCap}) reached; ${c.title} not filed tonight`); continue; }
+
+            let previously: string | null = null;
+            if (previousFile && conf.reproduced > 0) previously = await onPreviousBuild(actuator, conf, result, deps, previousFile);
+
+            const f = await buildFinding(conf, fp, result, runDir, names, { job, t, appKey, condName, previously, mission });
+            const posted = await postFinding(f);
+            if (posted.error) { ctx.log(`[${t.id}] could not file "${f.title}": ${posted.error}`); continue; }
+            totals.findings++;
+            if (posted.new) { totals.findingsNew++; newFiled++; }
+          }
+        };
+
+        // The replays that confirm a candidate run inside the condition too:
+        // a label clipped at 2.0 text does not reproduce at 1.0.
+        let result: MissionResult | undefined;
         try {
-          result = await cond.around(() => runMission(mission, deps));
+          await cond.around(async () => {
+            result = await runMission(mission, deps);
+            await afterRun(result);
+          });
         } catch (e) {
+          if (result) {
+            ctx.log(`[${t.id}] mission ${m.id} ran, then failed while confirming: ${(e as Error).message.slice(0, 200)}`);
+            continue;
+          }
           missionLog.push({ id: m.id, condition: condName, error: (e as Error).message.slice(0, 300) });
           ctx.log(`[${t.id}] mission ${m.id} failed: ${(e as Error).message.slice(0, 200)}`);
           // Xcode needing its first-launch install fails every mission the
@@ -423,68 +507,6 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
           // minutes a job, three jobs a night. Say it once and stop.
           if (e instanceof HostNotReadyError) break;
           continue;
-        }
-        lastRun[m.id] = new Date().toISOString();
-        // A mission the model server or the device cut off ran, but says
-        // nothing about the app or the model: not a completed mission and not
-        // a bench card. Its trajectory is still kept.
-        if (result.cutOff) {
-          totals.cutOff++;
-          ctx.log(`[${t.id}] mission ${m.id} cut off: ${result.cutOff.slice(0, 200)}`);
-        } else totals.missions++;
-        totals.steps += result.stats.steps;
-        totals.actions += result.stats.actions;
-        totals.misses += result.stats.misses;
-        totals.refused += result.stats.refused;
-        totals.candidates += result.candidates.length;
-        modelMs.push(...result.stats.modelMs);
-        promptTokens.push(...result.stats.promptTokens);
-        cachedTokens.push(...result.stats.cachedTokens);
-        if (result.bench) { totals.benchTotal++; if (result.bench.passed) totals.benchPassed++; }
-
-        const names = new Map<string, string>();
-        for (const s of result.steps) names.set(s.screen, map.byId(s.screen)?.name ?? s.screen);
-        writeFileSync(path.join(runDir, "trajectory.json"), JSON.stringify({
-          job: job.job_id, device: t.id, mission: m, condition: condName, stats: result.stats, answer: result.answer,
-          goal: result.goal, bench: result.bench, steps: result.steps, executed: result.executed,
-          candidates: result.candidates.map(({ screen, ...c }) => ({ ...c, screen: screen.id, screen_name: screen.name })),
-        }, null, 1));
-        const sheet = trajectorySheet({
-          title: `${appName}: ${m.title}`, subtitle: `${t.id} · ${condName} · ${result.stats.steps} steps · ended by ${result.stats.endedBy}`,
-          runDir, steps: result.steps, screenNames: names,
-        });
-        writeFileSync(path.join(runDir, "sheet.html"), sheet);
-        const runShas = {
-          trajectory: await ctx.uploadArtifact(path.join(runDir, "trajectory.json"), `explore-run-${job.job_id}-${m.id}.json`).catch(() => undefined),
-          sheet: await ctx.uploadArtifact(path.join(runDir, "sheet.html"), `explore-run-${job.job_id}-${m.id}.html`).catch(() => undefined),
-        };
-        missionLog.push({
-          id: m.id, condition: condName, steps: result.stats.steps, ended_by: result.stats.endedBy,
-          screens: result.stats.screensThisRun, new_screens: result.stats.newScreensEver, candidates: result.candidates.length,
-          misses: result.stats.misses, refused: result.stats.refusedByClass, goal: result.goal, bench: result.bench, answer: result.answer?.slice(0, 300),
-          ...(result.cutOff ? { cut_off: result.cutOff } : {}),
-          artifacts: runShas,
-        });
-
-        if (p.bench) continue;
-
-        // --- confirm and file ---------------------------------------------------
-        const picked = pickCandidates(result.candidates, appKey, surface, p.confirm_per_mission ?? 6);
-        for (const { c, fp } of picked) {
-          if (Date.now() > deadline - 2 * 60_000) break;
-          const conf = await confirm(c, result, deps, p.replay_attempts ?? 2);
-          await ctx.postBeacon(job.job_id, t.id, { mission: m.id, replayed: c.check }).catch(() => {});
-          if (!fileable(conf)) { totals.notReproduced++; continue; }
-          if (newFiled >= newCap) { ctx.log(`[${t.id}] finding cap (${newCap}) reached; ${c.title} not filed tonight`); continue; }
-
-          let previously: string | null = null;
-          if (previousFile && conf.reproduced > 0) previously = await onPreviousBuild(actuator, conf, result, deps, previousFile);
-
-          const f = await buildFinding(conf, fp, result, runDir, names, { job, t, appKey, condName, previously, mission });
-          const posted = await postFinding(f);
-          if (posted.error) { ctx.log(`[${t.id}] could not file "${f.title}": ${posted.error}`); continue; }
-          totals.findings++;
-          if (posted.new) { totals.findingsNew++; newFiled++; }
         }
       }
     } finally {

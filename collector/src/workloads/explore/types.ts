@@ -201,6 +201,13 @@ export type Mission = {
   /** Launch arguments, for apps with a UI-test mode (-uiTestSignedOut and friends). */
   launch_args?: string[];
   /**
+   * Conditions this card always runs under, all at once ("large-text", "dark").
+   * Without it the card takes the job's rotation (params.conditions, mission k
+   * under condition k mod n), which says nothing about which card gets what:
+   * a card about the largest text has to say so here.
+   */
+  conditions?: string[];
+  /**
    * For the mission bench (B4): an end state the harness can check without a
    * model, by looking for text or a focused element in the final tree.
    */

@@ -19,13 +19,13 @@ import { PNG } from "pngjs";
 import type { A11yNode } from "../../a11y-tree.js";
 import { XCODE_FIRST_LAUNCH, unpackApp } from "./actuators/apple.js";
 import { escapeInputText, focusLine, launchExtras, parseAnrEvents, parseForeground, parseImeShown, pngSize } from "./actuators/android.js";
-import { parseConditions } from "./conditions.js";
+import { conditionsFor, parseConditions, parseProcessFontScale } from "./conditions.js";
 import { dhash, hamming, isBlank, shrinkForModel } from "./image.js";
 import { fileable, gatewayKey, missingFlowVars, modelConfigs, paramsProblem, pickCandidates } from "./index.js";
 import { parseJsonLoose, visualIssuesFrom } from "./judge.js";
 import { leash, leftApp, snap } from "./leash.js";
 import { benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, type LoopDeps } from "./loop.js";
-import { changedWords, orderMissions } from "./missions.js";
+import { changedWords, loadMissions, missionProblem, orderMissions } from "./missions.js";
 import { convertCall, elementHints, parseInlineCalls, parseToolCalls } from "./model.js";
 import { toMaestro, type Executed } from "./replay.js";
 import { asExtras, labLaunchArgs } from "../device.js";
@@ -219,6 +219,28 @@ export async function runExploreChecks(check: Check): Promise<void> {
   let condThrew = false;
   try { parseConditions(["dark", "sideways"]); } catch { condThrew = true; }
   check("explore: an unknown condition is refused", condThrew);
+  // A card can name its own conditions; the big-text card has to, or the
+  // rotation hands it whatever falls on its place in the order (11-29: dark).
+  const card = { id: "c", title: "t", persona: "p", goal: "g" };
+  check("explore: a card's conditions are checked by name",
+    missionProblem({ ...card, conditions: ["large-text", "dark"] }) === null
+    && /unknown condition/.test(missionProblem({ ...card, conditions: ["huge-text"] }) ?? "")
+    && /non-empty list/.test(missionProblem({ ...card, conditions: [] }) ?? ""));
+  const bigText = loadMissions("homelake-android").find((x) => x.id === "homelake-demo-big-text");
+  check("explore: the HomeLake big-text card runs under large text and dark",
+    !!bigText && JSON.stringify(bigText.conditions) === JSON.stringify(["large-text", "dark"]), JSON.stringify(bigText?.conditions));
+  let twice = "";
+  try { await conditionsFor(["locale:es", "locale:de"], { id: "x", platform: "android" } as Target); }
+  catch (e) { twice = (e as Error).message; }
+  check("explore: two languages at once are refused before the device is touched", /locale twice/.test(twice), twice);
+  const procDump = [
+    "  *APP* UID 10190 ProcessRecord{3f 4321:com.taylab.homelake.dev/u0a190}",
+    "     OverrideConfiguration={0.0 ?mcc0mnc ?localeList ?layoutDir}",
+    "     Configuration={2.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger}",
+    "     mLastReportedConfiguration={1.0 310mcc260mnc [en_US] ldltr sw411dp}",
+  ].join("\n");
+  check("explore: the app process's font scale is read from its Configuration line",
+    parseProcessFontScale(procDump) === 2 && parseProcessFontScale("No processes") === null);
   check("explore: judge output keeps only named, enabled classes",
     visualIssuesFrom(parseJsonLoose('```json\n{"issues":[{"class":"overlap","description":"a over b"},{"class":"vibes","description":"meh"},{"class":"clipped","description":"x"}]}\n```'), ["clipped"]).length === 1);
 
@@ -393,6 +415,15 @@ async function missionChecks(check: Check) {
     const agentVisual = r.candidates.find((x) => x.source === "agent")!;
     const cv = await confirm(agentVisual, r, deps, 1);
     check("explore(loop): without a judge an agent's visual report never reproduces", cv.reproduced === 0 && !fileable(cv));
+
+    // The condition is checked once the app is up, before the model starts:
+    // an app still at 1.0 on a large-text mission is a failed setup, not a
+    // mission that quietly looked at default text.
+    let verifyErr = "";
+    try {
+      await runMission(m, { ...deps, verifyCondition: async () => { throw new Error("large text did not take: com.fake is running at font scale 1"); } });
+    } catch (e) { verifyErr = (e as Error).message; }
+    check("explore(loop): a condition that did not take fails the mission's setup", /did not take/.test(verifyErr), verifyErr);
   } finally {
     server.close();
   }
