@@ -29,13 +29,15 @@ a CI job fails when they disagree.
   The demo household's invite is read from a file on the executor host when
   the night starts and handed to the join flow as a `MAESTRO_*` shell
   variable; a failed flow's text has such values blanked out.
+  ([#149](https://github.com/addisdev/fleet-runner/pull/149))
 
 - **Jerv joins the explore missions.** Six mission cards under
   `collector/examples/missions/jerv/` for Jerv's Android lab night (sign-in gate,
   first ride signed out, known-ground ride, Play signed out, Report a rider,
   Settings) and a sign-in setup flow, meant for the screenshots build
   `com.taylab.jerv.shots`, where every write is refused. The Report card reads a
-  Jerv test account from the Keychain (service `fleet-ui-test`). (#122)
+  Jerv test account from the Keychain (service `fleet-ui-test`).
+  ([#122](https://github.com/addisdev/fleet-runner/pull/122))
 
 ### Fixed
 
@@ -48,7 +50,8 @@ a CI job fails when they disagree.
   is not wired, from another host, leaves the row alone while the wired host
   has reported within three minutes; the register call answers
   `{ok: true, held_by}`. A wired host that goes quiet longer hands the row back.
-  Executors older than the field count as not wired. (collector, executor)
+  Executors older than the field count as not wired. (collector, executor;
+  [#152](https://github.com/addisdev/fleet-runner/pull/152))
 - **Explore's big-text card ran at default text size.** Conditions were
   handed out by the card's place in the night's order, which moves with the
   day's changes and what ran last, so the HomeLake big-text card ran under
@@ -59,6 +62,11 @@ a CI job fails when they disagree.
   it is up, and a mission whose app is not at it fails at setup ("large text
   did not take"). Candidates are now replayed under the mission's condition
   rather than after it was put back.
+  ([#151](https://github.com/addisdev/fleet-runner/pull/151))
+- **HomeLake's join flow scrolls to its buttons.** Under large text the Join
+  buttons sit below the fold, so the demo-visitor card failed its setup on the
+  first ultra run; the flow now scrolls to each before tapping.
+  ([#150](https://github.com/addisdev/fleet-runner/pull/150))
 
 ## [0.9.7] — 2026-11-23
 
