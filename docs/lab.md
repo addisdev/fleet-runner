@@ -167,6 +167,12 @@ Devices now report `attached_host` beside `attached_to`, so the registry can
 tell two Macs apart. Before that, answering "which Mac is this iPhone cabled
 to" meant reading two log files.
 
+A physical iPhone also reports `transport` (`wired` or `localNetwork`). Every
+Mac on the same Apple account sees the phone over Wi-Fi, so the brain keeps the
+row with the Mac holding the cable while that Mac has reported within three
+minutes (`heldByWiredHost` in `collector/src/registry-hygiene.ts`); without it
+the phones cabled to ultra flipped to the dev MacBook every half minute.
+
 ### `launchctl bootout` does not survive a login
 
 This bit twice. A LaunchAgent with `RunAtLoad` comes back the next time anybody

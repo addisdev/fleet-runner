@@ -2648,6 +2648,10 @@ export async function describeTarget(
       serial: t.id,
       attached_to: NAME,
       attached_host: HOST,
+      // `wired` or `localNetwork`: every Mac on the same Apple account sees a
+      // phone over Wi-Fi, and the brain keeps the row with the one holding the
+      // cable (heldByWiredHost, registry-hygiene.ts).
+      ...(!simulated && info.transport ? { transport: info.transport } : {}),
       kind: simulated ? "simulator" : "device",
     };
   }
