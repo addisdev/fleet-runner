@@ -183,3 +183,25 @@ export function warmRefusedForMemory(output: string): boolean {
 export function lastLine(output: string): string {
   return output.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
 }
+
+/**
+ * The command that gives the night's model back when the night ends, or null.
+ *
+ * On 2026-12-05 fleet-explore ended at 23:57:34 and the pilot (Holo4, about
+ * 20 GB) stayed loaded until ultra's shelf came round to it at 00:01:55. The
+ * next job started at 23:58:03 with 32-60 GB of swap, and its calls to the
+ * 27B waited 21-30 s each for memory to page back in (11-28 too). A night now
+ * releases what it warmed: `--release "<cmd>"` names the command (`none` for
+ * nothing); without it, a `shelf.sh warm <model>` warm-up implies the same
+ * line with `release` (`WARM_MIN_FREE_PCT=45 bash ~/harness/shelf.sh warm
+ * pilot` gives `... shelf.sh release pilot`). The shelf drops this night's
+ * hold (SHELF_HOLD_PID) and unloads the model only if no other live process
+ * holds it and no request is running; it never releases a resident or night
+ * model. A warm command it cannot read implies nothing.
+ */
+export function releaseCommand(warm: string | undefined, release?: string): string | null {
+  if (release !== undefined) return release.trim() === "" || release.trim() === "none" ? null : release;
+  if (!warm) return null;
+  const m = /^(.*\bshelf\.sh)\s+warm\s+(\S+)\s*$/.exec(warm.trim());
+  return m ? `${m[1].replace(/\bWARM_MIN_FREE_PCT=\S+\s+/g, "")} release ${m[2]}` : null;
+}

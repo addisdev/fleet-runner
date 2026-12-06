@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildMissing, fetchedSince, lastLine, nextClock, nightEnd, nightManifestMinutes, nightStart, planSpecs,
-  shortNightNote, warmRefusedForMemory,
+  releaseCommand, shortNightNote, warmRefusedForMemory,
 } from "./night.js";
 import {
   adoptable, deviceBusy, readRecords, sweepAction, withRecord, withoutSerial, writeRecords, type BootRecord,
@@ -115,6 +115,15 @@ export async function runNightChecks(check: Check) {
   check("so is one refused under pressure", warmRefusedForMemory("2026-10-15 05:09:50 not loading pilot: memory pressure"));
   check("a load that broke is not a refusal", !warmRefusedForMemory("2026-10-15 05:09:50 load FAILED holo4-35b-a3b"));
   check("the reason is the last line", lastLine(`a\n${oct14}\n\n`) === oct14);
+
+  // --- giving the model back (12-05: the pilot outlived the night by four minutes) ---
+  const warmPilot = "WARM_MIN_FREE_PCT=45 bash ~/harness/shelf.sh warm pilot";
+  check("a shelf warm-up implies its release", releaseCommand(warmPilot) === "bash ~/harness/shelf.sh release pilot", String(releaseCommand(warmPilot)));
+  check("by the model's id too", releaseCommand("bash /x/shelf.sh warm holo4-35b-a3b-gguf") === "bash /x/shelf.sh release holo4-35b-a3b-gguf");
+  check("--release wins", releaseCommand(warmPilot, "lms unload holo4") === "lms unload holo4");
+  check("--release none releases nothing", releaseCommand(warmPilot, "none") === null);
+  check("a warm-up it cannot read implies nothing", releaseCommand("echo warmed-up >&2; exit 3") === null);
+  check("no warm-up, nothing to give back", releaseCommand(undefined) === null);
 
   await runNightCommandChecks(check);
   runNightDeviceChecks(check);
