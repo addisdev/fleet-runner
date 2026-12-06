@@ -16,6 +16,37 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+## [0.9.9] — 2026-12-06
+
+### Added
+
+- **A flow that stops on purpose is a skip, not a failure.** Maestro cannot end
+  a flow early with a pass, so a flow with nothing to do fails an assertion on a
+  marker; the brain stored those as failures (70 of ultra's 164 failed device
+  results over 14 days). A Maestro `ui-test` can now declare
+  `suite.skip_marker`, a regular expression: a failing flow whose failure text
+  matches counts as skipped, the device row is `ok: true` with `skip_marker`
+  set, and a job whose every device skipped this way closes with verdict
+  `skipped`. A real failure beside a skip still fails the device. Failures-only
+  results and the flaky detector leave such rows out, and the dashboard's
+  UI-test matrix shows a gray "skip" pill. Jobs without the field behave as
+  before. (collector, executor, dashboard, `fleet`;
+  [#158](https://github.com/addisdev/fleet-runner/pull/158))
+
+### Fixed
+
+- **A night of explore gives its model back when it ends.** On 2026-12-05
+  `fleet-explore` ended at 23:57:34, but the pilot (Holo4, about 20 GB) stayed
+  loaded until ultra's model shelf came round to it at 00:01:55, and the next
+  job's calls to the 27B waited 21-30 s each on swap. `explore-night.ts` now
+  releases the model it warmed as it shuts down, success, failure, signal or
+  crash, before it stops the emulator: `--release "<cmd>"` names the command
+  (`--release none` keeps the model), and a `shelf.sh warm <model>` warm-up
+  implies `shelf.sh release <model>`. The shelf drops this night's hold and
+  unloads the model only if no other live process holds it and no request is
+  running; resident and night models are never released.
+  ([#156](https://github.com/addisdev/fleet-runner/pull/156))
+
 ## [0.9.8] — 2026-12-05
 
 ### Added
@@ -1794,7 +1825,8 @@ The first public release, when the project was still four repositories.
   that starts a throwaway collector on a spare port so it never touches a live
   fleet's history.
 
-[Unreleased]: https://github.com/addisdev/fleet-runner/compare/v0.9.8...HEAD
+[Unreleased]: https://github.com/addisdev/fleet-runner/compare/v0.9.9...HEAD
+[0.9.9]: https://github.com/addisdev/fleet-runner/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/addisdev/fleet-runner/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/addisdev/fleet-runner/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/addisdev/fleet-runner/compare/v0.9.5...v0.9.6

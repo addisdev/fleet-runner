@@ -32,7 +32,7 @@ the file name to write. `--out -` writes to stdout.
   goes to stderr.
 - The exit code is the verdict: **0** passed, **1** failed (or mixed,
   cancelled), **2** usage error or invalid spec, **3** still running when
-  `--timeout` ran out, **4** skipped (nothing ran), **5** refused or
+  `--timeout` ran out, **4** skipped (nothing ran, or every flow stopped on its `suite.skip_marker`), **5** refused or
   unreachable. So `fleetr run ... && deploy` means what it says.
 - `fleetr run` takes a workload and flags, or a whole spec (`--spec FILE`,
   `-` for stdin) that the flags then add to, and validates before it queues.

@@ -8,6 +8,7 @@
 import type { FastifyInstance } from "fastify";
 import { db, type SqlParam } from "../db.js";
 import { AGE, beaconFields, inClause, iso, isSimulator, paging, parse } from "./shared.js";
+import { markerOf } from "../skip.js";
 
 type ResultRow = {
   job_id: string;
@@ -205,6 +206,8 @@ export function registerResults(app: FastifyInstance) {
         build: spec.app?.build ?? null,
         suite: spec.suite?.kind ?? null,
         ok: payload.ok !== false,
+        // The flow stopped itself on its suite.skip_marker: neither verdict.
+        skip_marker: markerOf(payload),
         passed: payload.test?.passed ?? null,
         failed: payload.test?.failed ?? null,
         artifacts: (payload.test?.artifacts ?? payload.artifacts ?? []) as string[],
@@ -226,8 +229,9 @@ export function registerResults(app: FastifyInstance) {
         const latest = forCell[0] ?? null;
         // A test that alternates verdict across runs of the same build on the
         // same device is flaky by definition — nothing about the build or the
-        // device changed between them.
-        const verdicts = forCell.map((r) => r.ok);
+        // device changed between them. A run that stopped on its skip marker
+        // gave no verdict, so it cannot disagree with one.
+        const verdicts = forCell.filter((r) => !r.skip_marker).map((r) => r.ok);
         return {
           device,
           latest,

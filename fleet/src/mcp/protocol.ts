@@ -31,7 +31,8 @@ const INSTRUCTIONS = (where: string | null) =>
   "installs, benchmarks and web checks on hardware. Use it when a simulator or emulator is not enough.\n\n" +
   "The usual order: fleet_devices (what is online) -> fleet_workloads name=<workload> (a valid example spec) -> " +
   "fleet_validate (fix what it says) -> fleet_run (waits for the verdict) -> fleet_artifact (screenshots, logs).\n" +
-  "A verdict of skipped means nothing ran; never report it as a pass. Do not retry a failed job more than once " +
+  "A verdict of skipped means nothing ran, or every flow stopped itself on the spec's suite.skip_marker (a device's " +
+  "skip_marker names the marker); never report it as a pass, nor a marker skip as a failure. Do not retry a failed job more than once " +
   "without reading its error. Prefer targets.pool or targets.match over pinning a device_id another person may be using.\n" +
   "Night QA's findings: fleet_findings since=24h (last night) -> fleet_finding id=<id> (steps and the replay flow). " +
   "agent_mistake is not a bug; mark a finding fixed with fleet_verdict only after a fix has merged." +

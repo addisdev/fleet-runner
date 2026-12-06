@@ -184,6 +184,8 @@ export type DeviceOutcome = {
   ok: boolean | null;
   /** Nothing ran (no matching device, or a host refusing work). Not a pass. */
   skipped: boolean;
+  /** The flow ran and stopped itself on the spec's suite.skip_marker: the matched marker text. Counted as skipped, never as passed or failed; `skipped` stays false because something ran. error and the JUnit report keep Maestro's own words. */
+  skip_marker?: string | null;
   error: string | null;
   metrics?: Record<string, unknown> | null;
   test?: (null | {
@@ -555,6 +557,8 @@ export type JobSpecInput = {
   suite?: {
     kind?: "maestro" | "xcuitest" | "playwright";
     flows?: string;
+    /** Maestro ui-test only, opt-in. A regular expression (JavaScript syntax, no flags) for flows that end early on purpose: Maestro cannot stop a flow with a pass, so such a flow fails an assertion on a marker (assertVisible: "IGSKIP:already-following"). A failing flow whose failure text matches is recorded as skipped, not failed: the device row gets ok true, test.skipped, and skip_marker set to the matched text (make the pattern cover the whole marker, e.g. IGSKIP:[^"]*), while its error and the JUnit report stay exactly as Maestro wrote them. A job whose every device skipped this way closes as skipped (verdict skipped: never a pass, never a failure). A real failure beside a skip still fails the device. Refused at enqueue when it does not compile, matches the empty string, or the job is not a maestro ui-test. */
+    skip_marker?: string;
   };
   /** Workload-specific. Deliberately open, but the fields the shipped workloads read are listed here so they are discoverable: benchmark/thermal prompt_tokens, gen_tokens, warmup_iters, measure_iters, duration_s; batch/vision/speech/embed input_sha256, max_items, max_tokens; cold-start app_id, launches, states; locale-shots locales; app-soak flow, duration_s, interval_s; a11y-audit steps, variants, min_target_pt, font_scale, tree_source; build repo, ref, kind, task, scheme; vantage urls, repeats; ui-test regressions (true, or the app its findings are filed under: run its fixed findings' replay flows too); any host job network and network_to; a preempted job resume_from. */
   params?: Record<string, unknown>;
@@ -625,7 +629,7 @@ export type JobSummary = {
   /** The row's status, or for a fan-out parent the status of the whole family. */
   status: string;
   finished: boolean;
-  /** skipped means nothing ran; it is not a pass. mixed: some devices passed and some failed. */
+  /** skipped means nothing ran, or every device's flow stopped itself on the spec's suite.skip_marker (its devices' skip_marker says which); either way it is not a pass and not a failure. mixed: some devices passed and some failed. */
   verdict: "passed" | "failed" | "skipped" | "cancelled" | "running" | "queued" | "waiting" | "mixed";
   /** True when job_id names a fan-out parent and devices are its children. */
   fanout?: boolean;
@@ -678,6 +682,8 @@ export type Result = {
   ok: boolean;
   /** error starts with `skipped:`: nothing ran. */
   skipped: boolean;
+  /** The flow ran and stopped itself on the spec's suite.skip_marker: the matched marker. ok is true; a deliberate skip is not a failure. */
+  skip_marker?: string | null;
   error: string | null;
   created_at: string | null;
   metrics?: Record<string, unknown> | null;

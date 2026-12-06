@@ -84,7 +84,13 @@
       "description": "ui-test, web-test and web-shots workloads. For playwright, `flows` is a spec directory under web-specs/ and params.browser picks the config project(s): one name, an array run in sequence, or \"all\" for every project in playwright.config.ts. web-shots reads `flows`/shots.json — the manifest of pages to capture and the profiles to capture them under (params.browser overrides the manifest's profiles).",
       "properties": {
         "kind": { "enum": ["maestro", "xcuitest", "playwright"] },
-        "flows": { "type": "string" }
+        "flows": { "type": "string" },
+        "skip_marker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Maestro ui-test only, opt-in. A regular expression (JavaScript syntax, no flags) for flows that end early on purpose: Maestro cannot stop a flow with a pass, so such a flow fails an assertion on a marker (assertVisible: \"IGSKIP:already-following\"). A failing flow whose failure text matches is recorded as skipped, not failed: the device row gets ok true, test.skipped, and skip_marker set to the matched text (make the pattern cover the whole marker, e.g. IGSKIP:[^\"]*), while its error and the JUnit report stay exactly as Maestro wrote them. A job whose every device skipped this way closes as skipped (verdict skipped: never a pass, never a failure). A real failure beside a skip still fails the device. Refused at enqueue when it does not compile, matches the empty string, or the job is not a maestro ui-test."
+        }
       }
     },
     "params": {

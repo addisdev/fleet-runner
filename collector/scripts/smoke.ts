@@ -2531,6 +2531,89 @@ for (const [workload, device] of [["web-audit", "web:audit"], ["web-unfurl", "we
     ((await json("POST", "/api/v1/jobs/validate", devJob(`smoke-skip-dry-${run}`, { depends_on: [DA] }))).body?.warnings ?? [])
       .some((w: string) => w.includes("already skipped")));
 
+  // suite.skip_marker: the flow ran and stopped itself on purpose. The rows are
+  // the ones the executor posts for it (src/junit.ts reportVerdict): the device
+  // row ok:true with skip_marker, its error left as Maestro wrote it, and a
+  // plain ok:true host row.
+  const MARK = 'IGSKIP:[^"]*';
+  const uiJob = (job_id: string, suite: Record<string, unknown> = {}) => ({
+    schema: 1, job_id, workload: "ui-test", executor: "host",
+    app: { name: "skipper", build: `marker-${run}`, sha256: "0".repeat(64) },
+    suite: { kind: "maestro", flows: "social-phone/ig-follow.yaml", skip_marker: MARK, ...suite },
+    targets: { executor: EXEC }, lease: { ttl_s: 60, max_attempts: 1 },
+  });
+  const v1ok = await json("POST", "/api/v1/jobs/validate", uiJob(`smoke-mark-valid-${run}`));
+  check("marker: a maestro ui-test with a skip_marker validates", v1ok.body?.valid === true, JSON.stringify(v1ok.body).slice(0, 300));
+  const v1all = await json("POST", "/api/v1/jobs/validate", uiJob(`smoke-mark-all-${run}`, { skip_marker: ".*" }));
+  check("marker: one that matches the empty string is refused",
+    v1all.body?.valid === false && /empty string/.test(v1all.body?.error?.message ?? ""), JSON.stringify(v1all.body).slice(0, 300));
+  const v1bad = await json("POST", "/api/v1/jobs/validate", uiJob(`smoke-mark-bad-${run}`, { skip_marker: "IGSKIP:(" }));
+  check("marker: one that does not compile is refused", v1bad.body?.valid === false, JSON.stringify(v1bad.body).slice(0, 300));
+  const v1kind = await json("POST", "/api/v1/jobs/validate", uiJob(`smoke-mark-kind-${run}`, { kind: "xcuitest" }));
+  check("marker: on anything but a maestro ui-test it is refused",
+    v1kind.body?.valid === false && /maestro/.test(v1kind.body?.error?.message ?? ""), JSON.stringify(v1kind.body).slice(0, 300));
+  const legacyBad = await json("POST", "/jobs", uiJob(`smoke-mark-legacy-${run}`, { skip_marker: "" }));
+  check("marker: and the older enqueue route refuses it too", legacyBad.status === 400, JSON.stringify(legacyBad.body));
+
+  const MSKIP = `smoke-mark-skip-${run}`;
+  const igError = 'growth-instagram-x-04-follow: Assertion is false: "IGSKIP:already-following" is visible';
+  await json("POST", "/jobs", uiJob(MSKIP));
+  await json("POST", "/results", {
+    schema: 1, kind: "result", job_id: MSKIP, device_id: DEV, iter: 0, ok: true,
+    skip_marker: "IGSKIP:already-following", error: igError, test: { passed: 0, failed: 0, skipped: 1, artifacts: [] },
+  });
+  const mClosed = await json("POST", "/results", { schema: 1, kind: "result", job_id: MSKIP, device_id: `host:${EXEC}`, iter: 0, final: true, ok: true });
+  check("marker: a device that stopped on its marker closes the job as skipped", mClosed.body?.status === "skipped", JSON.stringify(mClosed.body));
+  const mRow = await json("GET", `/api/jobs/${MSKIP}`);
+  check("marker: the job's last_error is the marker", mRow.body?.last_error === "skipped: IGSKIP:already-following", JSON.stringify(mRow.body?.last_error));
+  const mSum = await json("GET", `/api/v1/jobs/${MSKIP}/summary`);
+  const mDev = (mSum.body?.devices ?? [])[0] ?? {};
+  check("marker: the summary's verdict is skipped -- not passed, not failed",
+    mSum.body?.verdict === "skipped" && mSum.body?.counts?.skipped === 1 && mSum.body?.counts?.passed === 0 && mSum.body?.counts?.failed === 0,
+    JSON.stringify(mSum.body).slice(0, 400));
+  // What a consumer that already reads markers out of `error` relies on: the
+  // row is not a nothing-ran skip, its error is Maestro's, and it says which.
+  check("marker: the device row says which marker, keeps Maestro's error, and is not a nothing-ran skip",
+    mDev.skip_marker === "IGSKIP:already-following" && mDev.skipped === false && mDev.ok === true && mDev.error === igError,
+    JSON.stringify(mDev));
+  const mFails = await json("GET", `/api/v1/results?job=${MSKIP}&ok=false`);
+  check("marker: failures-only leaves it out", mFails.body?.total === 0, JSON.stringify(mFails.body).slice(0, 300));
+  const mAll = await json("GET", `/api/v1/results?job=${MSKIP}`);
+  check("marker: the results list carries skip_marker",
+    (mAll.body?.items ?? []).some((r: { device_id: string; skip_marker: string | null; ok: boolean }) => r.device_id === DEV && r.skip_marker === "IGSKIP:already-following" && r.ok === true),
+    JSON.stringify(mAll.body?.items).slice(0, 300));
+
+  // The same build and device, once failing for real and once skipping: one
+  // real verdict and one non-verdict is not flaky.
+  const MFAIL = `smoke-mark-fail-${run}`;
+  await json("POST", "/jobs", uiJob(MFAIL));
+  await json("POST", "/results", {
+    schema: 1, kind: "result", job_id: MFAIL, device_id: DEV, iter: 0, ok: false,
+    error: "growth-instagram-x-05-follow: Element not found", test: { passed: 0, failed: 1, artifacts: [] },
+  });
+  const fClosed = await json("POST", "/results", { schema: 1, kind: "result", job_id: MFAIL, device_id: `host:${EXEC}`, iter: 0, final: true, ok: false });
+  check("marker: a real failure under the same spec still fails", fClosed.body?.status === "failed", JSON.stringify(fClosed.body));
+  const mUi = await json("GET", "/api/results/ui");
+  const mCell = (mUi.body?.matrix ?? []).find((m: { build: string }) => m.build === `skipper marker-${run}`)
+    ?.cells?.find((c: { device: string }) => c.device === DEV);
+  check("marker: a skip beside a failure is not flaky", !!mCell && mCell.runs === 2 && mCell.flaky === false, JSON.stringify(mCell));
+  check("marker: the ui view names the skip",
+    (mUi.body?.runs ?? []).some((r: { job_id: string; skip_marker: string | null }) => r.job_id === MSKIP && r.skip_marker === "IGSKIP:already-following"));
+
+  // Without the field nothing changes: the same marker failure is a failure.
+  const MOLD = `smoke-mark-old-${run}`;
+  const oldSpec = uiJob(MOLD);
+  delete (oldSpec.suite as Record<string, unknown>).skip_marker;
+  await json("POST", "/jobs", oldSpec);
+  await json("POST", "/results", {
+    schema: 1, kind: "result", job_id: MOLD, device_id: DEV, iter: 0, ok: false, error: igError, test: { passed: 0, failed: 1, artifacts: [] },
+  });
+  const oClosed = await json("POST", "/results", { schema: 1, kind: "result", job_id: MOLD, device_id: `host:${EXEC}`, iter: 0, final: true, ok: false });
+  const oSum = await json("GET", `/api/v1/jobs/${MOLD}/summary`);
+  check("marker: a job without skip_marker fails on a marker exactly as before",
+    oClosed.body?.status === "failed" && oSum.body?.verdict === "failed" && (oSum.body?.devices ?? [])[0]?.skip_marker === null,
+    JSON.stringify(oSum.body).slice(0, 300));
+
   // The artifact a person reaches for at /api/artifacts/<sha> -- where DELETE
   // and /pin already live -- used to answer "no such endpoint".
   const blob = Buffer.from(`junit-${run}`.repeat(20));

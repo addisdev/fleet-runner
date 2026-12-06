@@ -19,8 +19,11 @@
 //      this executor's name, with `minutes` cut to what is left of the night;
 //   5. runs an executor in this process until that job is done, failed or
 //      cancelled;
-//   6. shuts down only what it booted -- also when it is stopped by a signal
-//      or crashes (from 2026-11-12; see src/workloads/explore/night-devices.ts).
+//   6. gives the model back (`--release`, implied by a `shelf.sh warm` warm-up)
+//      and shuts down only what it booted -- also when it is stopped by a
+//      signal or crashes (devices from 2026-11-12, see
+//      src/workloads/explore/night-devices.ts; the model from 2026-12-06, see
+//      releaseCommand in src/workloads/explore/night.ts).
 //
 // Emulators it boots are written down (`~/.fleet/explore-night/booted.json`,
 // with the emulator's boot id). A night that finds its own earlier boot still
@@ -44,6 +47,7 @@
 //   npx tsx scripts/explore-night.ts --spec examples/jobs/explore-garden-ultra.json \
 //     [--avd fleet-explore-1 | --sim name:runtime:devicetype] [--tunnel jump:host:port]
 //     [--fresh-build] [--warm "bash ~/harness/shelf.sh warm pilot"] [--warm-wait 10]
+//     [--release "bash ~/harness/shelf.sh release pilot" | --release none]
 //     [--until 07:30] [--max-minutes N] [--min-minutes 15] [--dry-run]
 //
 // --until is the night queue's hard stop (default 07:30). --max-minutes is the
@@ -68,7 +72,7 @@ import { execFile, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import {
   NIGHT, buildMissing, fetchedSince, lastLine, nightEnd, nightManifestMinutes, nightStart, planSpecs,
-  warmRefusedForMemory, type BrainBuild,
+  releaseCommand, warmRefusedForMemory, type BrainBuild,
 } from "../src/workloads/explore/night.js";
 import {
   adoptable, deviceBusy, readRecords, stateFile, sweepAction, withRecord, withoutSerial, writeRecords,
@@ -317,6 +321,21 @@ async function xcodeProblem(): Promise<string | null> {
     "run `sudo xcodebuild -runFirstLaunch` on this host";
 }
 
+/**
+ * Give the night's model back (see releaseCommand). SHELF_HOLD_PID is still
+ * this process, so the shelf drops this night's hold and keeps the model only
+ * for another live holder or a running request. Never fails the night: if it
+ * goes wrong, the night queue's own release after the job is the backstop.
+ */
+async function releaseModel(cmd: string): Promise<void> {
+  log(`releasing the model: ${cmd}`);
+  const text = await run("/bin/bash", ["-c", cmd], { timeout: 60_000, maxBuffer: 1 << 20 })
+    .then((r) => `${r.stdout}${r.stderr}`,
+      (e: { code?: number; stdout?: string; stderr?: string; message: string }) =>
+        `${e.stdout ?? ""}${e.stderr ?? ""}${e.code ? `\nexit ${e.code}` : ""}` || e.message);
+  for (const l of text.split("\n").filter((x) => x.trim())) log(`release: ${l}`);
+}
+
 /** Run the warm-up command, retrying a refusal for memory until `untilMs`. */
 async function warmUp(cmd: string, untilMs: number): Promise<{ ok: true } | { ok: false; refused: boolean; line: string }> {
   for (let attempt = 1; ; attempt++) {
@@ -374,6 +393,7 @@ async function main() {
   const avd = arg("--avd");
   const sim = arg("--sim");
   const warm = arg("--warm");
+  const release = releaseCommand(warm, arg("--release"));
   const dry = a.includes("--dry-run");
   const fresh = a.includes("--fresh-build");
   const num = (k: string) => { const v = arg(k); if (v === undefined) return undefined; const n = Number(v); if (!(n > 0)) throw new Error(`${k} wants a positive number, got "${v}"`); return n; };
@@ -425,6 +445,7 @@ async function main() {
   if (dry) {
     for (const i of runnable()) log(`would run ${path.basename(i.path)}`);
     if (warm && runnable().length) log(`would warm: ${warm}`);
+    if (warm && release && runnable().length) log(`would release it at the end: ${release}`);
     if ((avd || sim) && runnable().length) log(`would boot ${avd ?? sim?.split(":")[0]} if it is not up`);
     log(`dry run: nothing enqueued, posted, warmed or booted`);
     process.exit(0);
@@ -446,6 +467,7 @@ async function main() {
   if (runnable().length === 0) { await postAll(); finish(); }
 
   // --- the model ---------------------------------------------------------
+  let warmed = false;
   if (warm) {
     // The shelf on ultra unloads an on-demand model it finds idle under
     // memory pressure, and between two missions the model is idle. With this
@@ -463,6 +485,7 @@ async function main() {
       await postAll();
       finish();
     }
+    warmed = true;
   }
 
   // --- devices and the executor -------------------------------------------
@@ -476,6 +499,9 @@ async function main() {
   let shutting: Promise<void> | null = null;
   const shutDown = () => shutting ??= (async () => {
     executor?.stop();
+    // The model first: it is the most memory (the pilot is about 20 GB), and
+    // the next job in the queue starts the moment this process exits.
+    if (warmed && release) await releaseModel(release);
     if (emulator?.booted) {
       log(`shutting down ${avd}`);
       if (await stopEmulator(emulator.serial, 20)) forget(emulator.serial);

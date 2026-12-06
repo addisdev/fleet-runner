@@ -7,7 +7,8 @@
  * Plus the one the summary always knew was a skip and the queue did not -- a
  * ui-test whose every device said `skipped:` under a plain `ok: true` host row.
  */
-import { closingStatus, isSkipError, skipReasonText, type ResultRow } from "./skip.js";
+import { parseJunit, reportVerdict } from "./junit.js";
+import { closingStatus, compileSkipMarker, isSkipError, markerOf, skipReasonText, splitMarkerSkips, type ResultRow } from "./skip.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
 
@@ -66,4 +67,83 @@ export function runSkipChecks(check: Check) {
   check("the prefix comes off for a sentence that already says skipped",
     skipReasonText("skipped: no Roku developer password on this host") === "no Roku developer password on this host" &&
       skipReasonText(null) === "no reason given" && skipReasonText("dependency b skipped") === "dependency b skipped");
+
+  runMarkerSkipChecks(check);
+}
+
+/**
+ * suite.skip_marker: a flow that stopped itself on purpose. The report below is
+ * the shape the social hub's Instagram flows leave when they end early
+ * (`assertVisible: "IGSKIP:already-following"`), which the brain stored as a
+ * failure 70 times in two weeks.
+ */
+const IG_SKIP_REPORT = `<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="444f4b3854573398" tests="1" failures="1" time="41.2">
+    <testcase id="growth-instagram-x-04-follow" name="growth-instagram-x-04-follow" classname="growth-instagram-x-04-follow" status="ERROR">
+      <failure>Assertion is false: &quot;IGSKIP:already-following&quot; is visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
+`;
+
+const TWO_FLOWS = `<testsuites><testsuite name="s" tests="3" failures="2">
+  <testcase name="like"><failure>Assertion is false: &quot;IGSKIP:no-recent-post:plantshop&quot; is visible</failure></testcase>
+  <testcase name="comment"><failure>Element not found: Text matching regex: Post</failure></testcase>
+  <testcase name="browse"/>
+</testsuite></testsuites>`;
+
+function runMarkerSkipChecks(check: Check) {
+  // --- the pattern ---------------------------------------------------------
+  const re = compileSkipMarker('(?:IG|PT|FB)SKIP:[^"]*');
+  check("marker: a marker pattern compiles", re instanceof RegExp, String(re));
+  check("marker: one that matches everything is refused", typeof compileSkipMarker(".*") === "string" && typeof compileSkipMarker("x?") === "string");
+  check("marker: one that does not compile is refused", /not a valid regular expression/.test(String(compileSkipMarker("IGSKIP:("))));
+  check("marker: an empty or non-string one is refused", typeof compileSkipMarker("") === "string" && typeof compileSkipMarker(7) === "string");
+  check("marker: an over-long one is refused", typeof compileSkipMarker("a".repeat(201)) === "string");
+  const rx = re as RegExp;
+
+  // --- splitting a report --------------------------------------------------
+  const split = splitMarkerSkips(parseJunit(TWO_FLOWS).failures, rx);
+  check("marker: matching failures are skips, the rest stay failures",
+    split.skipped.length === 1 && split.real.length === 1 && split.real[0].name === "comment", JSON.stringify(split));
+  check("marker: the matched text is the marker, whole", split.marker === "IGSKIP:no-recent-post:plantshop", String(split.marker));
+  check("marker: no pattern, nothing moves", splitMarkerSkips(parseJunit(TWO_FLOWS).failures, null).real.length === 2);
+
+  // --- a device's verdict --------------------------------------------------
+  const ig = parseJunit(IG_SKIP_REPORT);
+  const before = reportVerdict(ig, null);
+  check("verdict: without skip_marker a marker failure is a failure, as before",
+    before.failed === 1 && before.skipped === 0 && before.marker === null &&
+      before.failure === 'growth-instagram-x-04-follow: Assertion is false: "IGSKIP:already-following" is visible' &&
+      before.failingFlow === "growth-instagram-x-04-follow", JSON.stringify(before));
+  const after = reportVerdict(ig, rx);
+  check("verdict: with it, the flow skipped and nothing failed",
+    after.failed === 0 && after.passed === 0 && after.skipped === 1 && after.marker === "IGSKIP:already-following", JSON.stringify(after));
+  check("verdict: the reason keeps Maestro's own words, so a reader of error still finds the marker",
+    after.failure === before.failure && after.failingFlow === undefined, JSON.stringify(after));
+  const both = reportVerdict(parseJunit(TWO_FLOWS), rx);
+  check("verdict: a real failure beside a skip still fails, and is the reason",
+    both.failed === 1 && both.skipped === 1 && both.passed === 1 && both.failingFlow === "comment" &&
+      both.failure === "comment: Element not found: Text matching regex: Post", JSON.stringify(both));
+  const other = reportVerdict(ig, compileSkipMarker("PTSKIP:[^\"]*") as RegExp);
+  check("verdict: a pattern that does not match changes nothing", other.failed === 1 && other.skipped === 0, JSON.stringify(other));
+
+  // --- how the job closes --------------------------------------------------
+  check("closing: markerOf reads the row's field", markerOf({ skip_marker: "IGSKIP:dry-run" }) === "IGSKIP:dry-run" && markerOf({ skip_marker: " " }) === null && markerOf({}) === null);
+  const skipDev = row("444f4b", { ok: true, skip_marker: "IGSKIP:already-following", error: before.failure, test: { passed: 0, failed: 0, skipped: 1 } });
+  const okHost = row("host:ultra-phone", { final: true, ok: true });
+  const c = closingStatus([skipDev, okHost], okHost.payload);
+  check("closing: every device stopping on its marker closes the job as skipped, with the marker as the reason",
+    c.status === "skipped" && c.reason === "skipped: IGSKIP:already-following", JSON.stringify(c));
+  const nothingRan = row("b", { ok: true, error: "skipped: device locked by another job" });
+  check("closing: a marker skip and a nothing-ran skip together are still a skip",
+    closingStatus([skipDev, nothingRan, okHost], okHost.payload).status === "skipped");
+  const passDev = row("c", { ok: true, test: { passed: 1, failed: 0 } });
+  check("closing: one device that passed makes it done", closingStatus([skipDev, passDev, okHost], okHost.payload).status === "done");
+  const failDev = row("d", { ok: false, error: "comment: Element not found" });
+  const failHost = row("host:ultra-phone", { final: true, ok: false });
+  check("closing: one device that failed makes it failed", closingStatus([skipDev, failDev, failHost], failHost.payload).status === "failed");
+  const oddFail = row("e", { ok: false, skip_marker: "IGSKIP:x" });
+  check("closing: ok:false wins over a marker", closingStatus([oddFail, failHost], failHost.payload).status === "failed");
 }

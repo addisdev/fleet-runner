@@ -36,7 +36,7 @@ import { needsAdmin, notOwned } from "../policy.js";
 import { dashTokenOk } from "../guard.js";
 import { schedulesView } from "../system.js";
 import { SCHEMAS } from "./schemas.js";
-import { isSkipError } from "../../skip.js";
+import { isSkipError, markerOf } from "../../skip.js";
 import { errorsOf, paramsValidator, validateSpec, type SchemaError } from "./spec-check.js";
 import { findingDetail, listFindings, parseVerdictBody, setVerdict } from "../../findings.js";
 import { RESERVATION_LABEL } from "../../reserved.js";
@@ -256,7 +256,10 @@ function familyOf(id: string): { jobs: SummaryJob[]; fanout: boolean } | null {
 }
 
 type DeviceOutcome = {
-  device_id: string; job_id: string; status: string; ok: boolean | null; skipped: boolean; error: string | null;
+  device_id: string; job_id: string; status: string; ok: boolean | null; skipped: boolean;
+  // The flow ran and stopped itself on the spec's suite.skip_marker; this is
+  // the marker. Not `skipped`, which means nothing ran (src/skip.ts).
+  skip_marker: string | null; error: string | null;
   metrics: Record<string, unknown> | null; test: { passed: number | null; failed: number | null; skipped: number | null } | null;
   failing_step: string | null;
 };
@@ -286,7 +289,7 @@ function outcomesOf(job: SummaryJob): DeviceOutcome[] {
     return [{
       device_id: device, job_id: job.job_id, status: job.status,
       ok: job.status === "skipped" ? true : job.status === "done" ? !skipped : job.status === "failed" ? false : null,
-      skipped, error: job.last_error, metrics: null, test: null, failing_step: null,
+      skipped, skip_marker: null, error: job.last_error, metrics: null, test: null, failing_step: null,
     }];
   }
   return entries.map(([device, p]) => {
@@ -299,7 +302,7 @@ function outcomesOf(job: SummaryJob): DeviceOutcome[] {
     return {
       device_id: device, job_id: job.job_id, status: job.status,
       ok: FINISHED.has(job.status) || p.final ? p.ok !== false : null,
-      skipped, error, metrics: (p.metrics as Record<string, unknown>) ?? null, test,
+      skipped, skip_marker: markerOf(p), error, metrics: (p.metrics as Record<string, unknown>) ?? null, test,
       failing_step: typeof failing === "string" ? failing : null,
     };
   });
@@ -337,9 +340,12 @@ export function summarize(id: string) {
   const { jobs, fanout } = family;
   const devices = jobs.flatMap(outcomesOf);
   const finished = jobs.every((j) => FINISHED.has(j.status));
-  const passed = devices.filter((d) => d.ok === true && !d.skipped).length;
+  // A device whose flow stopped on its skip marker is a skip in the counts and
+  // the verdict (never a pass, never a failure), though its row's `skipped`
+  // stays false: something ran.
+  const passed = devices.filter((d) => d.ok === true && !d.skipped && !d.skip_marker).length;
   const failed = devices.filter((d) => d.ok === false).length;
-  const skipped = devices.filter((d) => d.skipped).length;
+  const skipped = devices.filter((d) => d.skipped || (d.skip_marker && d.ok !== false)).length;
   const running = jobs.filter((j) => !FINISHED.has(j.status)).length;
 
   let verdict: string;
@@ -467,7 +473,8 @@ function listResults(q: Query) {
       const error = typeof p.error === "string" ? p.error : null;
       return {
         job_id: r.job_id, device_id: r.device_id, iter: r.iter, workload: r.workload,
-        final: !!p.final, ok: p.ok !== false, skipped: !!error && error.startsWith("skipped:"), error,
+        final: !!p.final, ok: p.ok !== false, skipped: !!error && error.startsWith("skipped:"),
+        skip_marker: markerOf(p), error,
         created_at: iso(r.created_at), metrics: p.metrics ?? null, test: p.test ?? null,
         ...(withPayload ? { payload: p } : {}),
       };
