@@ -217,6 +217,10 @@ export const SCHEMAS: Record<string, Schema> = {
       status: { enum: ["waiting", "queued", "claimed", "done", "failed", "cancelled", "skipped"] },
       ok: { type: ["boolean", "null"] },
       skipped: { ...bool, description: "Nothing ran (no matching device, or a host refusing work). Not a pass." },
+      skip_marker: {
+        ...nstr,
+        description: "The flow ran and stopped itself on the spec's suite.skip_marker: the matched marker text. Counted as skipped, never as passed or failed; `skipped` stays false because something ran. error and the JUnit report keep Maestro's own words.",
+      },
       error: nstr, metrics: nobj,
       test: { oneOf: [{ type: "null" }, object({ passed: nint, failed: nint, skipped: nint }, [])] },
       failing_step: nstr,
@@ -235,7 +239,7 @@ export const SCHEMAS: Record<string, Schema> = {
       finished: bool,
       verdict: {
         enum: ["passed", "failed", "skipped", "cancelled", "running", "queued", "waiting", "mixed"],
-        description: "skipped means nothing ran; it is not a pass. mixed: some devices passed and some failed.",
+        description: "skipped means nothing ran, or every device's flow stopped itself on the spec's suite.skip_marker (its devices' skip_marker says which); either way it is not a pass and not a failure. mixed: some devices passed and some failed.",
       },
       fanout: { ...bool, description: "True when job_id names a fan-out parent and devices are its children." },
       requested_by: nstr, source: nstr, claimed_by: nstr, duration_s: nint, last_error: nstr,
@@ -300,6 +304,7 @@ export const SCHEMAS: Record<string, Schema> = {
     {
       job_id: str, device_id: str, iter: int, workload: str, final: bool, ok: bool,
       skipped: { ...bool, description: "error starts with `skipped:`: nothing ran." },
+      skip_marker: { ...nstr, description: "The flow ran and stopped itself on the spec's suite.skip_marker: the matched marker. ok is true; a deliberate skip is not a failure." },
       error: nstr, created_at: nstr, metrics: nobj, test: nobj,
       payload: { ...obj, description: "Only with include=payload." },
     },

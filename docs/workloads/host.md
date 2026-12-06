@@ -342,6 +342,44 @@ all, the error is its exit code and the last line it printed to stderr, never
 its command line, which carries the test account's password. Until 0.9 the
 reason was in the uploaded report and nowhere else.
 
+### A flow that stops on purpose
+
+Maestro cannot end a flow early with a pass. A flow that finds nothing to do
+(already following, a dry run, no recent post) can only say so by failing an
+assertion on a marker string, and stored as failures those drowned the real
+ones. A Maestro `ui-test` opts in to reading them as skips with
+`suite.skip_marker`, a regular expression (JavaScript syntax, no flags):
+
+```json
+"suite": { "kind": "maestro", "flows": "social-phone/run/x/04-follow.yaml",
+           "skip_marker": "(?:IG|PT|FB|TH|TT)SKIP:[^\"]*" }
+```
+
+A failing flow whose failure text matches is a **deliberate skip**, not a
+failure:
+
+- `test.failed` leaves it out and `test.skipped` counts it.
+- When nothing else on the device passed or failed, the device row is
+  `ok: true` with `skip_marker` set to the matched text
+  (`IGSKIP:already-following`). Write the pattern to cover the whole marker:
+  the match is the reason, so a bare `IGSKIP` would say only that.
+- The row's `error` and the uploaded JUnit report stay exactly as Maestro
+  wrote them, so a reader that parses either for the marker sees what it
+  always did.
+- A job whose every device skipped this way closes as **`skipped`**, with
+  `last_error` `skipped: <marker>`, and its summary verdict is `skipped`:
+  never a pass and never a failure. The summary's device row keeps
+  `skipped: false` (something ran) and carries `skip_marker`; that field is
+  how a reader tells "the flow chose to stop" from "nothing ran".
+- A real failure beside a skip still fails the device, and is its reason.
+- Failures-only result queries (`fleet_results failures_only`, `?ok=false`)
+  and the flaky detector leave a marker skip out.
+
+Jobs without the field behave exactly as before. The brain refuses a pattern
+that does not compile, matches the empty string (`.*` would turn every
+failure into a skip), is longer than 200 characters, or sits on anything but
+a Maestro `ui-test`.
+
 ### A sleeping phone
 
 Before it drives an Android device's screen, `ui-test` (and `locale-shots`)

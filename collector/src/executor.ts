@@ -18,7 +18,8 @@ import { pressureReason, readPressure } from "./pressure.js";
 import { runArchive } from "./web/archive/index.js";
 import { runDigest } from "./web/digest.js";
 import { countXcodebuildTests, xcodebuildDiagnostics } from "./xcparse.js";
-import { junitFailureReason, parseJunit } from "./junit.js";
+import { parseJunit, reportVerdict } from "./junit.js";
+import { compileSkipMarker } from "./skip.js";
 import { execFailureReason } from "./result-reason.js";
 import {
   fleetOwned, physicalApple, simulatorName, simulatorPlatform, isAndroidEmulatorSerial, appleNotReadyReason,
@@ -77,6 +78,10 @@ export type Job = {
   app?: { name: string; build: string; sha256: string; platform?: string };
   suite?: {
     kind: string; flows?: string; app_id?: string; asserts?: string[];
+    // Maestro only: a regular expression. A failing flow whose failure text
+    // matches it stopped itself on purpose and is recorded as a skip, not a
+    // failure (src/skip.ts, markerOf). Validated at enqueue.
+    skip_marker?: string;
     // An app repo running its OWN XCUITest suite rather than the generic
     // FleetRunner bundle: which project, which scheme, which tests.
     project?: string; scheme?: string; only?: string;
@@ -552,6 +557,13 @@ async function runUiTest(job: Job) {
   if (!suite.flows && !regressionsFor) throw new Error("maestro suite needs flows (or params.regressions to run only an app's regression flows)");
   const flows = suite.flows ? path.resolve(FLOWS_DIR, suite.flows) : null;
   if (flows && !existsSync(flows)) throw new Error(`flows not found: ${flows}`);
+  // Opt-in: without it every failing flow is a failure, exactly as before.
+  let skipMarker: RegExp | null = null;
+  if (suite.skip_marker !== undefined) {
+    const compiled = compileSkipMarker(suite.skip_marker);
+    if (typeof compiled === "string") throw new Error(compiled);
+    skipMarker = compiled;
+  }
 
   // Maestro takes `-e KEY=value` and a flow reads it as ${KEY}, which is how a
   // flow types into a login form. Same Keychain, same rule: the job names the
@@ -708,17 +720,22 @@ async function runUiTest(job: Job) {
     let failed = flows ? 1 : 0;
     let failure: string | null = null;
     let failingFlow: string | undefined;
+    // Flows that stopped themselves on suite.skip_marker, and the marker text.
+    let markerSkipped = 0;
+    let marker: string | null = null;
     const artifacts: string[] = [];
     if (!failedToRun && existsSync(report)) {
       const xml = readFileSync(report, "utf8");
-      const junit = parseJunit(xml);
-      ({ passed, failed } = junit);
       // The failing flow and the step that broke, from the report itself:
       // `smoke: Assertion is false: "Fleet Runner" is visible`. This used to
       // be read by nobody, so a failure posted `failed: 1` and no reason.
-      failure = junitFailureReason(junit);
+      // With suite.skip_marker, the flows that stopped on it are skips, not
+      // failures (reportVerdict). The report is uploaded untouched either way.
+      const v = reportVerdict(parseJunit(xml), skipMarker);
+      ({ passed, failed, failure, failingFlow, marker } = v);
+      markerSkipped = v.skipped;
       if (failure && creds) failure = redact(failure, [creds.password]);
-      failingFlow = junit.failures[0]?.name;
+      if (marker && creds) marker = redact(marker, [creds.password]);
       // Scrub before upload: a failing step echoes the command it ran, and the
       // report is downloadable from the dashboard.
       if (creds) writeFileSync(report, redact(xml, [creds.password]));
@@ -764,16 +781,26 @@ async function runUiTest(job: Job) {
     const error = [suiteError, regressionError].filter(Boolean).join("; ").slice(0, 1000) || undefined;
 
     if (failed > 0) allOk = false;
+    // Nothing on this device passed or failed: every flow that ran stopped on
+    // its skip marker. The row says so; the job closes as skipped when every
+    // device's row is a skip (src/skip.ts).
+    const skippedOnMarker = markerSkipped > 0 && passed === 0 && failed === 0 && marker !== null;
     await postResult({
       job_id: job.job_id, device_id: serial, iter: 0,
       ok: failed === 0,
       test: {
-        passed, failed, artifacts, ...(failingFlow ? { failing_flow: failingFlow } : {}),
+        passed, failed, ...(markerSkipped ? { skipped: markerSkipped } : {}), artifacts,
+        ...(failingFlow ? { failing_flow: failingFlow } : {}),
         ...(regs.length ? { regressions: regs } : {}),
       },
+      ...(skippedOnMarker ? { skip_marker: marker } : {}),
       ...(error ? { error } : {}),
     });
-    log(`ui-test on ${serial}: ${passed} passed / ${failed} failed${shapeError ? ` (network shaping: ${shapeError})` : ""}`);
+    log(
+      `ui-test on ${serial}: ${passed} passed / ${failed} failed` +
+      (markerSkipped ? ` / ${markerSkipped} skipped on marker${marker ? ` (${marker.slice(0, 80)})` : ""}` : "") +
+      (shapeError ? ` (network shaping: ${shapeError})` : ""),
+    );
   }
   } finally {
     if (granted) await releaseLocks(job.job_id);

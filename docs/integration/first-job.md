@@ -137,7 +137,7 @@ same codes as `fleetr run`:
 | 1 | failed, mixed or cancelled |
 | 2 | usage error or invalid spec (each schema problem is printed by path) |
 | 3 | still running when `--timeout` ran out; the job keeps going, and `fleetr wait <id>` picks it up |
-| 4 | skipped: nothing ran, so nothing was tested. Not a pass |
+| 4 | skipped: nothing ran, so nothing was tested, or every flow stopped itself on the spec's `suite.skip_marker`. Not a pass |
 | 5 | refused (no token, wrong scope) or the collector could not be reached |
 
 `"replaced-by-upload"` is only a placeholder for the script to overwrite: it is
