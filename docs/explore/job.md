@@ -168,6 +168,17 @@ the driver is idle. The night command also sets `SHELF_HOLD_PID` to its own
 pid before warming, which the shelf's warm-up records as a hold: the model is
 then left loaded until that process ends, unless pressure turns critical.
 
+**The model goes when the night does.** As it shuts down (finished, failed,
+stopped by the night queue's signal or crashed), the night command releases
+the model before it stops the emulator: `--release "<cmd>"`, or by default the
+warm-up's own `shelf.sh warm <model>` line with `release`. The shelf drops this
+night's hold and unloads the model unless another live process holds it or a
+request is still running; it never releases a resident or night model.
+`--release none` keeps the model loaded. Until 2026-12-06 the pilot stayed
+until the shelf's next pass, up to five minutes, and the next job in the queue
+started in swap. If the night is killed before its release runs, the night
+queue's own release after each job unloads a model whose holders have ended.
+
 **A bench card's end state the app takes away by itself** still counts when
 nothing touched the device after the model's last look: Dozehound hides its
 channel bar six seconds after the last press, so the final look can find focus

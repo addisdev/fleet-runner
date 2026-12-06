@@ -16,6 +16,19 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A night of explore gives its model back when it ends.** On 2026-12-05
+  `fleet-explore` ended at 23:57:34, but the pilot (Holo4, about 20 GB) stayed
+  loaded until ultra's model shelf came round to it at 00:01:55, and the next
+  job's calls to the 27B waited 21-30 s each on swap. `explore-night.ts` now
+  releases the model it warmed as it shuts down, success, failure, signal or
+  crash, before it stops the emulator: `--release "<cmd>"` names the command
+  (`--release none` keeps the model), and a `shelf.sh warm <model>` warm-up
+  implies `shelf.sh release <model>`. The shelf drops this night's hold and
+  unloads the model only if no other live process holds it and no request is
+  running; resident and night models are never released.
+
 ## [0.9.8] — 2026-12-05
 
 ### Added
