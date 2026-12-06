@@ -277,7 +277,7 @@ repository for them is an open question.
 | `com.addisdev.fleet-backup` | ultra | 01:30 | database (`sqlite3 .backup`, integrity checked), config, a manifest; then sealed into ultra's `~/offsite-outbox` as `fleet-brain-<stamp>.tar.age` (`FLEET_BACKUP_OUTBOX`) |
 | the off-site pull | fleet-host | 04:30 | the house's existing pull of ultra's outbox carries the sealed bundles to fleet-host, encrypted |
 | `com.addisdev.fleet-backup` | fleet-host | 01:30 | **suites only** (`FLEET_BACKUP_NO_DB=1`): flows, web-specs, config. The brain left, but the executor there still runs these, and they are in no repository |
-| `com.addisdev.fleet-backup-pull` | the dev MacBook | 03:00 | pulls the newest from ultra (`~/fleet-backups/ultra`) and from fleet-host (`~/fleet-backups/fleet-host`), and re-checks that a database opens |
+| `com.addisdev.fleet-backup-pull` | the dev MacBook | 03:00 | pulls the newest from ultra (`~/fleet-backups/ultra`) and re-checks that a database opens. The fleet-host leg was dropped on 2026-12-06: that MacBook has been off for weeks and is being retired, and its job exited 1 every night. Copies already pulled stay in `~/fleet-backups/fleet-host` |
 
 Fourteen kept on each side. Scripts are
 [`collector/deploy/backup-brain.sh`](https://github.com/addisdev/fleet-runner/blob/main/collector/deploy/backup-brain.sh)

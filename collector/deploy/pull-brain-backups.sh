@@ -12,13 +12,13 @@
 # SSH. It also means the brain needs no credentials for a second machine.
 #
 # Usage:  pull-brain-backups.sh [ssh-host] [destination]
-#         defaults: fleet-host   ~/fleet-backups/<ssh-host>
+#         defaults: ultra   ~/fleet-backups/<ssh-host>
 #
 # Environment:
 #   FLEET_BACKUP_KEEP   how many to keep locally (default 14)
 set -eu
 
-HOST="${1:-fleet-host}"
+HOST="${1:-ultra}"
 DEST="${2:-$HOME/fleet-backups/$HOST}"
 KEEP="${FLEET_BACKUP_KEEP:-14}"
 
