@@ -1,6 +1,6 @@
 [package]
 name = "fleet-desktop"
-version = "0.9.8"
+version = "0.9.9"
 description = "Menu-bar shell around the fleet CLI"
 authors = ["addisdev"]
 license = "MIT"
