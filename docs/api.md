@@ -61,8 +61,12 @@ needs `admin`; cancel and retry are for the job's owner or `admin`); see
 [Authentication](deploy/auth.md).
 
 **Verdicts** in a summary: `passed`, `failed`, `mixed`, `skipped` (nothing
-ran, never folded into passed), `cancelled`, and while unfinished `queued`,
-`waiting` or `running`.
+ran, or every device's flow stopped itself on the spec's `suite.skip_marker`;
+never folded into passed, never counted as failed), `cancelled`, and while
+unfinished `queued`, `waiting` or `running`. A device row's `skipped` is true
+only when nothing ran; a flow that stopped on its marker has `skipped: false`
+and `skip_marker` naming the marker. See
+[A flow that stops on purpose](workloads/host.md#a-flow-that-stops-on-purpose).
 
 **Job statuses** are `waiting`, `queued`, `claimed`, `done`, `failed`,
 `cancelled` and `skipped`. `skipped` means the job was claimed and nothing ran

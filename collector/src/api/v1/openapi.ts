@@ -21,7 +21,9 @@ Every list is \`{items, page, per_page, total, pages}\`. Every failure is
 
 The usual sequence for running something: listWorkloads (pick one, copy its
 example), validateJob (fix what it says), createJob, waitJob until
-\`finished\`, then read \`verdict\`. \`skipped\` means nothing ran; it is not a pass.
+\`finished\`, then read \`verdict\`. \`skipped\` means nothing ran, or every device's flow
+stopped itself on the spec's \`suite.skip_marker\` (the device's \`skip_marker\` says which); it is
+not a pass and not a failure.
 
 Auth is off unless the collector runs with FLEET_AUTH=tokens. Then send
 \`Authorization: Bearer <token>\`; scopes are read, run (implies read), admin

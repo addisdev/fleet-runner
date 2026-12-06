@@ -3,7 +3,7 @@
   "info": {
     "title": "Fleet Runner",
     "version": "0.9.8",
-    "description": "The Fleet Runner control API.\n\nEvery list is `{items, page, per_page, total, pages}`. Every failure is\n`{error: {code, message, hint?}}`; branch on `code`. Timestamps are ISO 8601 UTC.\n\nThe usual sequence for running something: listWorkloads (pick one, copy its\nexample), validateJob (fix what it says), createJob, waitJob until\n`finished`, then read `verdict`. `skipped` means nothing ran; it is not a pass.\n\nAuth is off unless the collector runs with FLEET_AUTH=tokens. Then send\n`Authorization: Bearer <token>`; scopes are read, run (implies read), admin\n(implies run), agent (the runner protocol) and delegate (a gateway naming the\nperson it acts for in X-Fleet-Actor). Each operation's `x-fleet-scope` says\nwhich it needs. Send `X-Fleet-Source` (mcp, cli, ci...) so jobs record where\nthey came from.",
+    "description": "The Fleet Runner control API.\n\nEvery list is `{items, page, per_page, total, pages}`. Every failure is\n`{error: {code, message, hint?}}`; branch on `code`. Timestamps are ISO 8601 UTC.\n\nThe usual sequence for running something: listWorkloads (pick one, copy its\nexample), validateJob (fix what it says), createJob, waitJob until\n`finished`, then read `verdict`. `skipped` means nothing ran, or every device's flow\nstopped itself on the spec's `suite.skip_marker` (the device's `skip_marker` says which); it is\nnot a pass and not a failure.\n\nAuth is off unless the collector runs with FLEET_AUTH=tokens. Then send\n`Authorization: Bearer <token>`; scopes are read, run (implies read), admin\n(implies run), agent (the runner protocol) and delegate (a gateway naming the\nperson it acts for in X-Fleet-Actor). Each operation's `x-fleet-scope` says\nwhich it needs. Send `X-Fleet-Source` (mcp, cli, ci...) so jobs record where\nthey came from.",
     "license": {
       "name": "MIT"
     }
@@ -2855,6 +2855,13 @@
             "type": "boolean",
             "description": "Nothing ran (no matching device, or a host refusing work). Not a pass."
           },
+          "skip_marker": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The flow ran and stopped itself on the spec's suite.skip_marker: the matched marker text. Counted as skipped, never as passed or failed; `skipped` stays false because something ran. error and the JUnit report keep Maestro's own words."
+          },
           "error": {
             "type": [
               "string",
@@ -4610,6 +4617,12 @@
               },
               "flows": {
                 "type": "string"
+              },
+              "skip_marker": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Maestro ui-test only, opt-in. A regular expression (JavaScript syntax, no flags) for flows that end early on purpose: Maestro cannot stop a flow with a pass, so such a flow fails an assertion on a marker (assertVisible: \"IGSKIP:already-following\"). A failing flow whose failure text matches is recorded as skipped, not failed: the device row gets ok true, test.skipped, and skip_marker set to the matched text (make the pattern cover the whole marker, e.g. IGSKIP:[^\"]*), while its error and the JUnit report stay exactly as Maestro wrote them. A job whose every device skipped this way closes as skipped (verdict skipped: never a pass, never a failure). A real failure beside a skip still fails the device. Refused at enqueue when it does not compile, matches the empty string, or the job is not a maestro ui-test."
               }
             }
           },
@@ -4809,7 +4822,7 @@
               "waiting",
               "mixed"
             ],
-            "description": "skipped means nothing ran; it is not a pass. mixed: some devices passed and some failed."
+            "description": "skipped means nothing ran, or every device's flow stopped itself on the spec's suite.skip_marker (its devices' skip_marker says which); either way it is not a pass and not a failure. mixed: some devices passed and some failed."
           },
           "fanout": {
             "type": "boolean",
@@ -5003,6 +5016,13 @@
           "skipped": {
             "type": "boolean",
             "description": "error starts with `skipped:`: nothing ran."
+          },
+          "skip_marker": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The flow ran and stopped itself on the spec's suite.skip_marker: the matched marker. ok is true; a deliberate skip is not a failure."
           },
           "error": {
             "type": [

@@ -292,7 +292,12 @@ How the queue decides, when the final row arrives:
 | the final row has `ok: false` | `failed`, with `last_error` from that row or, if it has none, from the first failing device (`988a1b35…: smoke: Assertion is false: …`) |
 | the final row's own `error` begins `skipped:` | `skipped` |
 | every device row skipped and none failed, under a plain `ok: true` host row (a ui-test where no phone had the app) | `skipped` |
+| every device row is a skip of either kind: `skipped:`, or a flow that stopped on the spec's `suite.skip_marker` (the row's `skip_marker`) | `skipped`, with `last_error` `skipped: <marker>` for the second |
 | anything else, including one device that ran while others skipped | `done` |
+
+The second kind is a flow that ran and chose to stop: Maestro cannot end a
+flow with a pass, so an opted-in `ui-test` reads a failure on a declared marker
+as a skip. See [A flow that stops on purpose](workloads/host.md#a-flow-that-stops-on-purpose).
 
 A skipped job's `last_error` is the reason, so the job list, the
 [`schedule-skipping` alert](deploy/alerts.md#a-schedule-that-keeps-skipping)

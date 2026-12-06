@@ -16,7 +16,9 @@ const home = tempDir("fleet-cli-home-");
 before(async () => {
   c = await startCollector();
   device = await fakeDevice(c.base, "cli-phone", {
-    answer: (job) => (String(job.job_id).startsWith("cli-skip") ? { ok: true, error: "skipped: no build for this device" } : String(job.job_id).startsWith("cli-fail") ? { ok: false, error: "assertion failed" } : undefined) as Record<string, unknown>,
+    answer: (job) => (String(job.job_id).startsWith("cli-skip") ? { ok: true, error: "skipped: no build for this device" }
+      : String(job.job_id).startsWith("cli-mark") ? { ok: true, skip_marker: "IGSKIP:dry-run", error: 'like: Assertion is false: "IGSKIP:dry-run" is visible' }
+      : String(job.job_id).startsWith("cli-fail") ? { ok: false, error: "assertion failed" } : undefined) as Record<string, unknown>,
   });
 });
 after(async () => {
@@ -61,6 +63,17 @@ test("a failure exits 1, a skip exits 4 -- nothing ran is not a pass", async () 
   const skipped = await fleet(["run", "benchmark", "--device", "cli-phone", "--id", "cli-skip-1", "--timeout", "30"]);
   assert.equal(skipped.code, 4, skipped.stderr);
   assert.match(skipped.stdout, /SKIPPED \(nothing ran\)/);
+});
+
+test("a flow that stopped on its skip marker exits 4 too, and says which marker", async () => {
+  const r = await fleet(["run", "benchmark", "--device", "cli-phone", "--id", "cli-mark-1", "--timeout", "30"]);
+  assert.equal(r.code, 4, r.stderr);
+  assert.match(r.stdout, /SKIPPED \(stopped on its skip marker\)/);
+  assert.match(r.stdout, /skip marker: IGSKIP:dry-run/);
+  const s = json(await fleet(["wait", "cli-mark-1", "--json"]));
+  assert.equal(s.verdict, "skipped");
+  assert.equal(s.devices[0].skipped, false);
+  assert.equal(s.devices[0].skip_marker, "IGSKIP:dry-run");
 });
 
 test("an invalid spec exits 2 and names the field; an unknown workload exits 5", async () => {

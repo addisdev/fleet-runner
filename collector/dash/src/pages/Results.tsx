@@ -315,7 +315,7 @@ function Vision({ hideSims }: { hideSims: boolean }) {
 
 // --- ui tests ---
 
-type UiRun = { job_id: string; device_id: string; at: string | null; app: string | null; build: string | null; ok: boolean; passed: number | null; failed: number | null; artifacts: string[] };
+type UiRun = { job_id: string; device_id: string; at: string | null; app: string | null; build: string | null; ok: boolean; skip_marker?: string | null; passed: number | null; failed: number | null; artifacts: string[] };
 type UiData = { runs: UiRun[]; builds: string[]; devices: string[]; matrix: { build: string; cells: { device: string; latest: UiRun | null; runs: number; flaky: boolean }[] }[] };
 
 function UiTests() {
@@ -347,9 +347,17 @@ function UiTests() {
                         <td key={c.device}>
                           {c.latest ? (
                             <Link to={`/jobs/${encodeURIComponent(c.latest.job_id)}`}>
-                              <Pill kind={c.latest.ok ? "done" : "failed"}>
-                                {c.latest.passed ?? 0}/{(c.latest.passed ?? 0) + (c.latest.failed ?? 0)}
-                              </Pill>
+                              {c.latest.skip_marker ? (
+                                // The flow stopped itself on its skip marker:
+                                // not a pass, not a failure.
+                                <span title={c.latest.skip_marker}>
+                                  <Pill kind="skipped">skip</Pill>
+                                </span>
+                              ) : (
+                                <Pill kind={c.latest.ok ? "done" : "failed"}>
+                                  {c.latest.passed ?? 0}/{(c.latest.passed ?? 0) + (c.latest.failed ?? 0)}
+                                </Pill>
+                              )}
                             </Link>
                           ) : (
                             <span class="faint">—</span>

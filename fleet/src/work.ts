@@ -10,7 +10,8 @@
  * - Progress goes to stderr, results to stdout, so a pipe gets only results.
  * - The exit code is the verdict, so `fleet run ... && deploy` means something:
  *     0 passed   1 failed (or mixed, cancelled)   2 usage or invalid spec
- *     3 still running when the wait ran out   4 skipped (nothing ran)   5 refused or unreachable
+ *     3 still running when the wait ran out   4 skipped (nothing ran, or stopped on its skip marker)
+ *     5 refused or unreachable
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync, createWriteStream } from "node:fs";
 import { homedir } from "node:os";
@@ -97,15 +98,22 @@ function verdictExit(s: JobSummary): number {
 }
 
 function printSummary(s: JobSummary) {
-  const words: Record<string, string> = { passed: "PASSED", failed: "FAILED", mixed: "MIXED", skipped: "SKIPPED (nothing ran)", cancelled: "CANCELLED" };
+  // A skip is one of two things: nothing ran, or every flow that ran stopped
+  // itself on the spec's suite.skip_marker. Neither is a pass.
+  const onMarker = s.devices.some((d) => d.skip_marker) && !s.devices.some((d) => d.skipped);
+  const words: Record<string, string> = {
+    passed: "PASSED", failed: "FAILED", mixed: "MIXED", cancelled: "CANCELLED",
+    skipped: onMarker ? "SKIPPED (stopped on its skip marker)" : "SKIPPED (nothing ran)",
+  };
   const word = words[s.verdict] ?? s.verdict;
   out(`${s.job_id}  ${word}  ${s.counts.devices} device${s.counts.devices === 1 ? "" : "s"}${s.duration_s != null ? `, ${s.duration_s}s` : ""}`);
   for (const d of s.devices) {
-    const state = d.skipped ? "skipped" : d.ok === true ? "passed" : d.ok === false ? "FAILED" : d.status;
+    const state = d.skipped || d.skip_marker ? "skipped" : d.ok === true ? "passed" : d.ok === false ? "FAILED" : d.status;
     const metrics = d.metrics ? Object.entries(d.metrics).filter(([, v]) => typeof v !== "object").slice(0, 4).map(([k, v]) => `${k}=${v}`).join(" ") : "";
     const tests = d.test ? `tests ${d.test.passed ?? "?"} passed, ${d.test.failed ?? "?"} failed` : "";
     out(`  ${d.device_id.padEnd(24)} ${state.padEnd(8)} ${[tests, metrics].filter(Boolean).join("  ")}`.trimEnd());
     if (d.failing_step) out(`    failing step: ${d.failing_step}`);
+    if (d.skip_marker) out(`    skip marker: ${d.skip_marker.slice(0, 300)}`);
     if (d.error && !d.ok) out(`    ${d.error.split("\n")[0].slice(0, 300)}`);
   }
   if (s.artifacts.length) {
@@ -319,7 +327,7 @@ async function results(client: FleetClient, a: Args) {
     per_page: num(a, "limit", 20),
   });
   if (a.flags.json) return printJson(page), EXIT.passed;
-  table(page.items.map((r) => [ago(r.created_at), r.job_id, r.device_id, r.workload, r.skipped ? "skipped" : r.ok ? "ok" : "FAILED", (r.error ?? "").split("\n")[0].slice(0, 60)]), ["WHEN", "JOB", "DEVICE", "WORKLOAD", "", "ERROR"]);
+  table(page.items.map((r) => [ago(r.created_at), r.job_id, r.device_id, r.workload, r.skipped || r.skip_marker ? "skipped" : r.ok ? "ok" : "FAILED", (r.error ?? "").split("\n")[0].slice(0, 60)]), ["WHEN", "JOB", "DEVICE", "WORKLOAD", "", "ERROR"]);
   return EXIT.passed;
 }
 
@@ -613,7 +621,7 @@ export const WORK_USAGE = `
   fleet skill show | fleet skill install [--target cursor,claude,codex|DIR]
 
   Every work command takes --url, --token and --json.
-  Exit codes: 0 passed, 1 failed, 2 usage/invalid spec, 3 still running, 4 skipped (nothing ran), 5 refused/unreachable.
+  Exit codes: 0 passed, 1 failed, 2 usage/invalid spec, 3 still running, 4 skipped (nothing ran, or stopped on its skip marker), 5 refused/unreachable.
 `;
 
 export const WORK_COMMANDS = new Set(["devices", "device", "workloads", "run", "job", "wait", "cancel", "retry", "results", "flaky", "artifact", "findings", "finding", "verdict", "login", "logout", "whoami", "token", "skill"]);

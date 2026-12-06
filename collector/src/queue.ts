@@ -15,6 +15,7 @@ import { db, isUniqueViolation } from "./db.js";
 import { evalMatch, isValidMatch } from "./match.js";
 import { pinsDevice, RESERVATION_LABEL, reservationAllows, reservedReason, type ReservationSubject } from "./reserved.js";
 import { announce } from "./announce.js";
+import { compileSkipMarker } from "./skip.js";
 import { AGE, capabilityMatches, deviceCapabilities, effectivePools, isExpired, parse } from "./api/shared.js";
 import {
   dependencyState, substituteDepRefs, validateDepRefs, validateDependencies,
@@ -449,6 +450,20 @@ export function enqueueJob(
 
   if (spec.reservation !== undefined && (typeof spec.reservation !== "string" || !RESERVATION_LABEL.test(spec.reservation)))
     return refuse(400, "invalid_spec", "reservation must be a label of letters, digits, '.', '_', ':' or '-' (at most 64)");
+
+  // suite.skip_marker turns matching failures into skips, so a pattern that is
+  // wrong is a suite that quietly stops failing. Refused here, where the caller
+  // sees it, rather than on the executor after the claim.
+  {
+    const suite = spec.suite as { kind?: unknown; skip_marker?: unknown } | undefined;
+    if (suite && typeof suite === "object" && suite.skip_marker !== undefined) {
+      if (spec.workload !== "ui-test" || suite.kind !== "maestro")
+        return refuse(400, "invalid_spec", "suite.skip_marker is read only by ui-test jobs whose suite.kind is maestro",
+          "remove it, or run the flows as a maestro ui-test");
+      const compiled = compileSkipMarker(suite.skip_marker);
+      if (typeof compiled === "string") return refuse(400, "invalid_spec", compiled);
+    }
+  }
 
   // Dependencies. Refused at enqueue rather than discovered later: a chain that
   // names a job nobody ever posted would otherwise sit in 'waiting' forever,

@@ -11,6 +11,8 @@
  * element would be a poor trade.
  */
 
+import { splitMarkerSkips } from "./skip.js";
+
 export type JunitFailure = { name: string; message: string };
 export type JunitSummary = { passed: number; failed: number; failures: JunitFailure[] };
 
@@ -70,4 +72,35 @@ export function junitFailureReason(s: JunitSummary, max = 300): string | null {
     if (s.failed > 1) line += ` (and ${s.failed - 1} more failing)`;
   }
   return line.length > max ? `${line.slice(0, max - 3)}...` : line;
+}
+
+/**
+ * A device's flow verdict from its report, with `suite.skip_marker` applied.
+ *
+ * Without a marker (`re` null) this is exactly the old reading: the counts,
+ * the first failure as the reason, its flow as the failing one. With one, the
+ * failures whose text matches are deliberate skips: taken out of `failed` and
+ * counted in `skipped`, and `marker` is the matched text of the first. The
+ * reason stays Maestro's own words while nothing else failed (a reader that
+ * parses `error` for the marker keeps finding it); beside a real failure, the
+ * real one is the reason and the failing flow.
+ */
+export type ReportVerdict = {
+  passed: number; failed: number; skipped: number; marker: string | null;
+  failure: string | null; failingFlow: string | undefined;
+};
+
+export function reportVerdict(junit: JunitSummary, re: RegExp | null): ReportVerdict {
+  const { passed } = junit;
+  let { failed } = junit;
+  let failure = junitFailureReason(junit);
+  let failingFlow: string | undefined = junit.failures[0]?.name;
+  const split = splitMarkerSkips(junit.failures, re);
+  if (!split.skipped.length) return { passed, failed, skipped: 0, marker: null, failure, failingFlow };
+  failed = Math.max(0, failed - split.skipped.length);
+  if (failed > 0) {
+    failure = junitFailureReason({ passed, failed, failures: split.real });
+    failingFlow = split.real[0]?.name;
+  } else failingFlow = undefined;
+  return { passed, failed, skipped: split.skipped.length, marker: split.marker, failure, failingFlow };
 }

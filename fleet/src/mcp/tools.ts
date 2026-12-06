@@ -108,6 +108,7 @@ export function compactSummary(s: JobSummary) {
       status: d.status,
       ok: d.ok,
       ...(d.skipped ? { skipped: true } : {}),
+      ...(d.skip_marker ? { skip_marker: d.skip_marker } : {}),
       ...(d.error ? { error: clip(d.error) } : {}),
       ...(d.failing_step ? { failing_step: d.failing_step } : {}),
       ...(d.test ? { test: d.test } : {}),
@@ -120,7 +121,7 @@ export function compactSummary(s: JobSummary) {
 }
 
 const VERDICT_NOTE: Record<string, string> = {
-  skipped: "Nothing ran: no device matched, or the host refused the work. This is not a pass.",
+  skipped: "Nothing ran (no device matched, or the host refused the work), or every flow stopped itself on the spec's suite.skip_marker (a device's skip_marker names it). This is not a pass, and a marker skip is not a failure.",
   mixed: "Some devices passed and some failed; read each device's error.",
   cancelled: "The job was cancelled before it finished.",
 };
@@ -365,7 +366,8 @@ export const TOOLS: Tool[] = [
     description:
       "Queue a job and, by default, wait for the verdict. `spec` is a Fleet Runner job spec: get a valid one from " +
       "fleet_workloads with name=<workload>, check it with fleet_validate. `verdict` is passed, failed, mixed, " +
-      "skipped (nothing ran -- NOT a pass), or still running when the wait ran out (follow with fleet_job). " +
+      "skipped (nothing ran, or every flow stopped on the spec's suite.skip_marker -- NOT a pass), or still running " +
+      "when the wait ran out (follow with fleet_job). " +
       "Artifacts are sha256s; open them with fleet_artifact.",
     inputSchema: {
       type: "object",
@@ -468,7 +470,7 @@ export const TOOLS: Tool[] = [
         device_id: { type: "string" },
         workload: { type: "string", description: "e.g. ui-test, benchmark, web-shots" },
         job_id: { type: "string" },
-        failures_only: { type: "boolean" },
+        failures_only: { type: "boolean", description: "Only failed rows. A deliberate skip (skip_marker) or a `skipped:` row is not a failure and is left out." },
         limit: { type: "number", description: "Default 20, at most 100." },
       },
     },
@@ -485,7 +487,8 @@ export const TOOLS: Tool[] = [
       });
       const rows = page.items.map((r) => ({
         at: r.created_at, job_id: r.job_id, device_id: r.device_id, workload: r.workload, ok: r.ok,
-        ...(r.skipped ? { skipped: true } : {}), ...(r.error ? { error: clip(r.error) } : {}),
+        ...(r.skipped ? { skipped: true } : {}), ...(r.skip_marker ? { skip_marker: r.skip_marker } : {}),
+        ...(r.error ? { error: clip(r.error) } : {}),
         ...(r.metrics ? { metrics: r.metrics } : {}), ...(r.test ? { test: r.test } : {}),
       }));
       return ok(rows.length ? { results: rows, total: page.total } : "No results match.", { results: rows, total: page.total });
@@ -495,7 +498,7 @@ export const TOOLS: Tool[] = [
     name: "fleet_flaky",
     title: "Flaky UI tests",
     cli: "fleetr flaky",
-    description: "UI tests whose verdict flips between runs of the same build on the same device: flaky, not broken.",
+    description: "UI tests whose verdict flips between runs of the same build on the same device: flaky, not broken. A run that stopped on its skip marker gave no verdict and is not counted.",
     inputSchema: { type: "object", properties: { device_id: { type: "string" }, app: { type: "string" } } },
     annotations: READ,
     needs: "read",
