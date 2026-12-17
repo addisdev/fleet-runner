@@ -16,6 +16,15 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The laptop's brain-backup pull works away from home.** The pull reached
+  the brain only through the `ultra` LAN alias, so on the road it exited 1
+  every night and the off-host copy went four days stale while the tailnet
+  route answered. `pull-brain-backups.sh` now falls back to `<host>-ts`
+  (override with `FLEET_BACKUP_FALLBACK`) and keeps filing the copy under the
+  primary host's folder.
+
 ## [0.9.9] — 2026-12-06
 
 ### Added
