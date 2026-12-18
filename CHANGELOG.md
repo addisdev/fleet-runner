@@ -16,6 +16,10 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **collector**: the example GreenFolio smoke flow matches the app's signed-out screens again. It passes on a build that opens on the welcome and on one that opens straight on the sign-in form.
+
 ## [0.9.9] — 2026-12-06
 
 ### Added
