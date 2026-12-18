@@ -20,6 +20,10 @@ a CI job fails when they disagree.
 
 - **collector**: the example GreenFolio smoke flow matches the app's signed-out screens again. It passes on a build that opens on the welcome and on one that opens straight on the sign-in form.
 
+### Fixed
+
+- **collector**: the example GreenFolio sign-in flow, which explore missions start from, matches the app's current screens again. It works on a new install (welcome), a signed-out phone and one that is still signed in, and dismisses the passkey offer after signing in.
+
 ## [0.9.9] — 2026-12-06
 
 ### Added
