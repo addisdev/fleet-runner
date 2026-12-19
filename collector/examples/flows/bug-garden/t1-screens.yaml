@@ -1,5 +1,5 @@
 # Bug garden, base run: the sign-in screen, then every main screen as a guest
-# on the clean build (PeerTest ADVISOR-PLAN T1 corpus). Captured on a real
+# on the clean build (the T1 screen corpus). Captured on a real
 # device and on an emulator alike; the capture is the label.
 appId: dev.fleetrunner.buggarden
 ---

@@ -1,5 +1,5 @@
-# Bug garden, large run: the same walk after the large setting (PeerTest
-# ADVISOR-PLAN T1 corpus).
+# Bug garden, large run: the same walk after the large setting (the T1
+# screen corpus).
 appId: dev.fleetrunner.buggarden
 ---
 - launchApp:
