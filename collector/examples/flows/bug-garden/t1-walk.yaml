@@ -1,4 +1,4 @@
-# The screen walk behind the t1-*.yaml flows (PeerTest ADVISOR-PLAN T1): from
+# The screen walk behind the t1-*.yaml flows (the T1 screen corpus): from
 # the plant list, one screenshot of each main screen, named by the PREFIX the
 # caller passes so one walk serves the base, dark, Spanish and large-text runs.
 appId: dev.fleetrunner.buggarden

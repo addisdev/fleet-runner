@@ -89,8 +89,8 @@ file an issue, or change a check; those are your verdicts.
 
 ## Guards at the job level
 
-- **Developer side only.** PeerTest forbids tester-side automation, and its
-  companion app is the tester side, so it has no mission cards.
+- **Developer side only.** It tests our own apps as their developer. It never acts
+  as a tester in a service where other people count on a person.
 - **Debug builds and test accounts only.** A card whose build talks to
   production blocks anything that writes; see
   [production data](missions.md#production-data).

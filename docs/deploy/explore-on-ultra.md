@@ -374,4 +374,4 @@ on purpose and does not count).
   orders.
 - Budgets on steps, minutes and new findings per night.
 - It files and never closes.
-- Developer side only. Nothing runs on PeerTest's tester side.
+- Developer side only: our own apps, never as a tester in someone else's test.
