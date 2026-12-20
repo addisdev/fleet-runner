@@ -34,7 +34,8 @@ The order inside a step is the design.
 3. **Check it**, with no model involved: a blank screen, the app no longer in
    front, a control that did nothing when tapped twice, four steps where nothing
    changed, accessibility (once per screen, once it has settled). Then the
-   **judge** looks at any screen new to this run.
+   **judge** looks at any screen new to this run, and once more at an iOS form
+   with its keyboard up.
 4. **Ask.** The model gets the screenshot and a few lines from the harness:
    the step count, whether the screen is new, and, after ten steps without a
    new screen, the names of screens it has not reached yet.
@@ -63,7 +64,11 @@ candidate and the app comes back.
 
 At the end the final screen is checked against the card's `check` (bench
 cards) or shown to the judge with the card's `success` line (exploration
-cards).
+cards). The judge also gets the **walk**: what was done at each step and what
+text appeared, so a message that came and went still counts. It answers "not
+met" only when the app got in the way; a tester that never got that far is
+"cannot say", which files nothing. A mission that ended outside the app is
+judged on its last look inside it.
 
 ## Candidates, not findings
 
@@ -84,7 +89,7 @@ question again:
 | `dead_control` | Tap the same point: picture and tree unchanged |
 | `a11y` | After two seconds to settle, the same control still unlabelled |
 | `visual` | The judge, on the replay's screen, names the same class |
-| `goal` | The judge, with the card's success line, says not met |
+| `goal` | The judge, with the card's success line and the walk read again during the replay, says not met |
 
 It does this twice (`replay_attempts`). What happens next:
 

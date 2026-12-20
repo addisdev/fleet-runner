@@ -18,6 +18,7 @@
 import type { A11yNode } from "../../a11y-tree.js";
 import { shrinkForModel } from "./image.js";
 import type { ModelConfig } from "./model.js";
+import { visibleTexts } from "./walk.js";
 
 /** The visual defect classes the judge may name. Each keeps its own precision. */
 export const VISUAL_CLASSES = [
@@ -26,6 +27,12 @@ export const VISUAL_CLASSES = [
 export type VisualClass = (typeof VISUAL_CLASSES)[number];
 
 export type VisualIssue = { cls: VisualClass; description: string; where: string };
+
+/** What the harness knows about the screen that a picture only suggests. */
+export type ScreenFacts = {
+  /** Whether the on-screen keyboard is up; null when the platform does not say. */
+  keyboard?: boolean | null;
+};
 
 const VISUAL_PROMPT = (lang: string | null, disabled: string[]) => [
   "You are reviewing one screenshot of a mobile or TV app for visible defects. Report only defects a user would notice and a developer would fix. Do not report design opinions, and do not guess about anything not visible.",
@@ -37,8 +44,16 @@ const VISUAL_PROMPT = (lang: string | null, disabled: string[]) => [
   `- untranslated: ${lang ? `text not in ${lang}, or a raw string key like settings_title_v2` : "a raw string key like settings_title_v2 shown instead of words"}`,
   "- placeholder: placeholder copy shipped as content ('Lorem ipsum', 'TODO', 'Title here')",
   "- low_contrast: text that is very hard to read against its background",
-  "- broken_layout: elements misaligned, off-screen, or overflowing in a way that is clearly unintended",
+  "- broken_layout: elements misaligned, off-screen, or overflowing in a way that is clearly unintended, or text squeezed into a column so narrow that words break in the middle ('OVERNIGH / T', or a few letters to a line)",
   "- empty_state: a screen or list that is empty with no message, where content or an explanation is expected",
+  "",
+  "Normal, never a defect:",
+  "- the on-screen keyboard covering the lower part of a form; the form scrolls above it",
+  "- a page that goes on past the bottom edge, or slides under a bar, banner or header that stays in place; it was scrolled there",
+  "- the page behind an open dialog, menu or sheet: dimmed, and partly covered by it",
+  "- the phone's own status bar (clock, battery, signal) and navigation bar",
+  "- a line that wraps between two words, and an odd or misspelled value a person typed",
+  "Before you answer 'clipped', find the letters that are missing. Text you can read whole is not clipped, however close it sits to an edge.",
   disabled.length ? `Do NOT report these classes, they are switched off: ${disabled.join(", ")}.` : "",
   "",
   'Answer with JSON only: {"issues":[{"class":"...","description":"what is wrong, quoting the visible text","where":"which part of the screen"}]}. An empty list is the usual, correct answer for a screen with nothing wrong.',
@@ -48,8 +63,14 @@ const GOAL_PROMPT = (goal: string, success: string) => [
   "You are checking whether a tester's goal was actually achieved in a mobile or TV app.",
   `Goal: ${goal}`,
   `It counts as achieved when: ${success}`,
-  "You get the final screenshot and the text visible on screen. Judge only from what is visible. If the screen cannot show it either way, answer null.",
-  'Answer with JSON only: {"met": true|false|null, "reason": "one sentence quoting what you see"}',
+  "You get the final screenshot, the text on it, and the walk: what the tester did at every step and what appeared on screen after it. Something that appeared during the walk was shown to the user, even when it is gone from the final screenshot.",
+  "",
+  "The tester is an automated agent that often gives up early, repeats itself or wanders off. You are judging the app, not the tester. Go through the walk in order and compare what the tester did with what the app showed next. Answer:",
+  "- story: two or three sentences, what the tester tried and how the app answered, with the steps.",
+  "- app_problem: where the app did the wrong thing, or \"\" when it did not. Wrong is: a step marked UNEXPECTED that the tester did not ask for, such as Back leading to the sign-in page; something saved, added or changed that is not there afterwards; a search that finds nothing for a name that stood in a list earlier in the walk; a button that does nothing; a raw error.",
+  "  Not wrong: a message in plain words that says what is missing, mistyped or unreachable (that is the app answering properly, also when it is offline); anything the tester did not try, left unfinished or was refused by the harness. Crashes are reported elsewhere: leave them out.",
+  "- achieved: true when the walk or the final screen shows the goal was achieved.",
+  'Answer with JSON only: {"story": "...", "app_problem": "", "achieved": true|false}',
 ].join("\n");
 
 /**
@@ -78,8 +99,10 @@ const GOAL_SCHEMA = {
   name: "goal_verdict",
   schema: {
     type: "object",
-    properties: { met: { type: ["boolean", "null"] }, reason: { type: "string" } },
-    required: ["met", "reason"],
+    // The story first: the model answers in this order, and it finds the step
+    // that went wrong by telling it.
+    properties: { story: { type: "string" }, app_problem: { type: "string" }, achieved: { type: "boolean" } },
+    required: ["story", "app_problem", "achieved"],
   },
 };
 
@@ -142,16 +165,45 @@ export function visualIssuesFrom(json: unknown, disabled: string[] = []): Visual
   return out.slice(0, 5);
 }
 
-export async function judgeVisual(cfg: ModelConfig, png: Buffer, opts: { language?: string | null; disabled?: string[] } = {}) {
-  const r = await ask(cfg, VISUAL_PROMPT(opts.language ?? null, opts.disabled ?? []), png, VISUAL_SCHEMA);
-  return { issues: visualIssuesFrom(r.json, opts.disabled), ms: r.ms, error: r.error };
+/**
+ * Not a defect, by what the harness knows: the judge called the keyboard a
+ * broken layout on every sign-in form it saw, and on two of them there was no
+ * keyboard on the screen at all (findings 290 and 305). A form the keyboard
+ * makes impossible to finish is still found, by the goal and dead-control
+ * checks, which use the form instead of looking at a picture of it.
+ */
+export function aboutTheKeyboard(i: VisualIssue): boolean {
+  return (i.cls === "broken_layout" || i.cls === "clipped" || i.cls === "overlap") && /\bkey(board|pad)\b/i.test(i.description);
 }
 
-export async function judgeGoal(cfg: ModelConfig, png: Buffer, goal: string, success: string, nodes: A11yNode[] | null) {
-  const visible = (nodes ?? []).map((n) => (n.text || n.label).trim()).filter(Boolean);
-  const text = visible.length ? `Text on screen: ${[...new Set(visible)].slice(0, 80).join(" | ")}` : "";
+export async function judgeVisual(cfg: ModelConfig, png: Buffer, opts: { language?: string | null; disabled?: string[]; facts?: ScreenFacts } = {}) {
+  const kb = opts.facts?.keyboard;
+  const facts = kb === true ? "The on-screen keyboard is open." : kb === false ? "The on-screen keyboard is not on this screen." : "";
+  const r = await ask(cfg, VISUAL_PROMPT(opts.language ?? null, opts.disabled ?? []), png, VISUAL_SCHEMA, facts);
+  return { issues: visualIssuesFrom(r.json, opts.disabled).filter((i) => !aboutTheKeyboard(i)), ms: r.ms, error: r.error };
+}
+
+/**
+ * The judge's facts as a verdict. Asked for one true, false or null, it said
+ * false for every mission the tester had not finished; asked what the app did
+ * wrong, it can say "nothing". Not achieved with nothing wrong is null: the app
+ * was not put to the test, and nothing is filed. Something wrong on the way is
+ * false even when the goal was reached around it.
+ */
+export function goalFrom(json: unknown): { met: boolean | null; reason: string } {
+  const o = (json ?? {}) as { achieved?: unknown; app_problem?: unknown; story?: unknown };
+  const said = String(o.app_problem ?? "").trim();
+  const problem = /^(none|n\/a|null|no( app)? (problem|issue)s?|nothing)?\.?$/i.test(said) ? "" : said;
+  const met = problem ? false : o.achieved === true ? true : null;
+  return { met, reason: (met === false ? problem : String(o.story ?? "")).slice(0, 300) };
+}
+
+export async function judgeGoal(cfg: ModelConfig, png: Buffer, goal: string, success: string, nodes: A11yNode[] | null, walk = "") {
+  const visible = visibleTexts(nodes);
+  const text = [
+    walk ? `The walk:\n${walk}` : "",
+    visible.length ? `Text on the final screen: ${visible.slice(0, 80).join(" | ")}` : "",
+  ].filter(Boolean).join("\n\n");
   const r = await ask(cfg, GOAL_PROMPT(goal, success), png, GOAL_SCHEMA, text);
-  const o = (r.json ?? {}) as { met?: unknown; reason?: unknown };
-  const met = o.met === true ? true : o.met === false ? false : null;
-  return { met, reason: String(o.reason ?? "").slice(0, 300), ms: r.ms, error: r.error };
+  return { ...goalFrom(r.json), ms: r.ms, error: r.error };
 }

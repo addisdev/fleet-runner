@@ -28,7 +28,7 @@ file. `<app>` is the job's `app_key`.
 | `title` | yes | Shown on findings and in the trajectory sheet |
 | `persona` | yes | Who the model pretends to be, in a sentence |
 | `goal` | yes | What to try, in a sentence or two |
-| `success` | | How the judge decides the goal held, read against the final screen. Without it there is no goal check |
+| `success` | | How the judge decides the goal held, read against the final screen and what appeared on the way. Without it there is no goal check |
 | `budget.steps` | | Model steps, 3 to 300. Default 40 |
 | `budget.minutes` | | Wall time. Default 30 |
 | `surfaces` | | `touch`, `dpad` or both. A card is skipped on a device of the other kind |

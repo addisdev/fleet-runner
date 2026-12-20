@@ -48,6 +48,29 @@ Four causes, all found on the first bug-garden night and all fixed:
   a check that is simply wrong. Your verdicts do: a class under 30% is
   switched off.
 
+## A screen is called "24%", or the keyboard is a bug
+
+Found on the GreenFolio nights to 2026-12-20, and fixed:
+
+- **iOS puts the scroll bar in the app's tree**, and its value is how far the
+  page is scrolled. Screens were named "0%", "24%", "94%". Scroll bars, the
+  status bar and bare readings no longer name a screen. A name already in the
+  map is replaced the next time the screen is seen; its id, which findings are
+  keyed by, does not change.
+- **iOS puts the keyboard there too**, which made one form two screens and
+  filed each of its bugs twice. The keyboard is left out of a screen's identity
+  and of the accessibility check.
+- **The judge called an open keyboard a broken layout**, also on screens with
+  no keyboard. It is now told whether one is open, and a layout report about the
+  keyboard is dropped.
+
+## The explorer keeps refusing a permission the app asks for
+
+Anything in front of the app that is not in `TRANSIENT_FOREGROUND` (`leash.ts`)
+counts as having left it, and the harness presses Back. On a permission screen
+Back is a refusal. Health Connect's was missing from the list. If an app asks
+through another system package, add it there.
+
 ## The wrong app is reported in front
 
 `dumpsys window` prints a snapshot from the last ANR before the current state,
