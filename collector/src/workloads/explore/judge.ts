@@ -52,7 +52,7 @@ const VISUAL_PROMPT = (lang: string | null, disabled: string[]) => [
   "- a page that goes on past the bottom edge, or slides under a bar, banner or header that stays in place; it was scrolled there",
   "- the page behind an open dialog, menu or sheet: dimmed, and partly covered by it",
   "- the phone's own status bar (clock, battery, signal) and navigation bar",
-  "- a line that wraps between two words, and an odd or misspelled value a person typed",
+  "- a line that wraps between two words",
   "Before you answer 'clipped', find the letters that are missing. Text you can read whole is not clipped, however close it sits to an edge.",
   disabled.length ? `Do NOT report these classes, they are switched off: ${disabled.join(", ")}.` : "",
   "",
