@@ -145,12 +145,18 @@ export function leash(a: Action, target: A11yNode | null, nodes: A11yNode[] | nu
  * The packages that may legitimately sit in front of the app for a moment:
  * the permission dialog, the keyboard, the share sheet, the system UI. Being
  * in one of these is not "left the app".
+ *
+ * Health Connect's own permission screen is one of them. It was not, and the
+ * harness pressed Back on it, which is a refusal: HomeLake's first-run card
+ * looped between "Connect Health" and that refusal until it was stuck, and the
+ * judge filed the app for it (12-20, finding 397).
  */
 export const TRANSIENT_FOREGROUND = [
   /^com\.android\.permissioncontroller$/, /^com\.google\.android\.permissioncontroller$/,
   /^com\.android\.systemui$/, /inputmethod|keyboard/i, /^android$/, /^com\.android\.intentresolver$/,
   /^com\.google\.android\.gms$/, /^com\.android\.documentsui$/, /^com\.google\.android\.documentsui$/,
   /^com\.apple\.springboard$/,
+  /^com\.(google\.)?android\.healthconnect\.controller$/,
 ];
 
 export function leftApp(foreground: string | null, appId: string): boolean {

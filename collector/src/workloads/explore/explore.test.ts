@@ -16,22 +16,23 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PNG } from "pngjs";
-import type { A11yNode } from "../../a11y-tree.js";
+import { a11yFindings, type A11yNode } from "../../a11y-tree.js";
 import { XCODE_FIRST_LAUNCH, unpackApp } from "./actuators/apple.js";
 import { escapeInputText, focusLine, launchExtras, parseAnrEvents, parseForeground, parseImeShown, pngSize } from "./actuators/android.js";
 import { conditionsFor, parseConditions, parseProcessFontScale } from "./conditions.js";
 import { dhash, hamming, isBlank, shrinkForModel } from "./image.js";
 import { fileable, gatewayKey, missingFlowVars, modelConfigs, paramsProblem, pickCandidates } from "./index.js";
-import { parseJsonLoose, visualIssuesFrom } from "./judge.js";
+import { aboutTheKeyboard, goalFrom, parseJsonLoose, visualIssuesFrom } from "./judge.js";
 import { leash, leftApp, snap } from "./leash.js";
 import { benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, type LoopDeps } from "./loop.js";
 import { changedWords, loadMissions, missionProblem, orderMissions } from "./missions.js";
 import { convertCall, elementHints, parseInlineCalls, parseToolCalls } from "./model.js";
 import { toMaestro, type Executed } from "./replay.js";
 import { asExtras, labLaunchArgs } from "../device.js";
-import { ScreenMap, jaccard, screenTokens } from "./screenmap.js";
+import { ScreenMap, appNodes, isReading, jaccard, screenName, screenTokens } from "./screenmap.js";
 import type { Action, Actuator, ActuatorCaps, CrashReport, Mission, Observation } from "./types.js";
 import type { Target } from "../types.js";
+import { RESTARTED, backSurprises, visibleTexts, walkText, type WalkStep } from "./walk.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
 
@@ -167,6 +168,8 @@ export async function runExploreChecks(check: Check): Promise<void> {
   const a2 = map.identify(listB, dhash(p1), 2400, "n1");
   check("explore: the screen map recognises a revisit", a1.newEver && !a2.newEver && a1.entry.id === a2.entry.id && a1.entry.name === "My plants", a1.entry.name);
 
+  realNightChecks(check);
+
   // --- pixels ---------------------------------------------------------------
   const flat = new PNG({ width: 100, height: 200 });
   flat.data.fill(255);
@@ -295,6 +298,113 @@ export async function runExploreChecks(check: Check): Promise<void> {
     XCODE_FIRST_LAUNCH.test("CoreSimulator is out of date. Current version (1171.7.0) is older than build version (1174.9.2).")
     && !XCODE_FIRST_LAUNCH.test("** TEST EXECUTE FAILED **"));
   await cutOffChecks(check);
+}
+
+/**
+ * What the nights to 2026-12-20 got wrong, from the trees and replies of those
+ * nights: GreenFolio's sign-in form on an iPhone simulator (findings 290, 305,
+ * 314, 329, 330, 383) and HomeLake's first run on an emulator (397).
+ */
+function realNightChecks(check: Check) {
+  const ios = (o: Partial<A11yNode>) => node({ cls: "Other", tappable: false, ...o });
+  const at = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
+  const form = (scrolled: string) => [
+    ios({ cls: "Application", label: "GreenFolio", depth: 0, bounds: at(0, 0, 1178, 2554) }),
+    ios({ cls: "ScrollView", depth: 7, bounds: at(0, 0, 1178, 2554) }),
+    ios({ cls: "StaticText", label: "GreenFolio", depth: 9, bounds: at(369, 116, 440, 101) }),
+    ios({ cls: "StaticText", label: "Welcome back", depth: 9, bounds: at(72, 478, 460, 79) }),
+    ios({ cls: "Button", id: "auth.passkeySignIn", label: "Sign in with a passkey", tappable: true, depth: 9, bounds: at(72, 695, 1034, 144) }),
+    ios({ cls: "TextField", id: "auth.email", tappable: true, depth: 9, bounds: at(114, 1484, 950, 66) }),
+    ios({ cls: "Button", id: "auth.submit", label: "Sign in", tappable: true, depth: 9, bounds: at(72, 1978, 1034, 144) }),
+    ios({ label: "Vertical scroll bar, 3 pages", text: scrolled, value: scrolled, depth: 8, bounds: at(1079, 165, 90, 1385) }),
+    ios({ depth: 9, bounds: at(1160, 303, 9, 871) }),
+  ];
+  const keyboard = [
+    ios({ depth: 1, bounds: at(0, 0, 1178, 2554) }),
+    ios({ id: "SystemInputAssistantView", depth: 4, bounds: at(0, 1550, 1178, 132) }),
+    ios({ cls: "Button", label: "Passwords", tappable: true, depth: 11, bounds: at(90, 1550, 998, 132) }),
+    ios({ cls: "Image", id: "kb-autofill-key", tappable: true, depth: 12, bounds: at(439, 1592, 39, 69) }),
+    ios({ depth: 4, bounds: at(0, 1682, 1178, 698) }),
+    ios({ cls: "Keyboard", depth: 5, bounds: at(0, 1682, 1178, 698) }),
+    ios({ cls: "Key", label: "q", depth: 8, bounds: at(14, 1703, 115, 162) }),
+    ios({ cls: "Button", id: "dictation", label: "Dictate", tappable: true, depth: 5, bounds: at(949, 2348, 204, 206) }),
+  ];
+
+  const names = ["0%", "24%", "94%"].map((p) => screenName(form(p), 2556, "?"));
+  check("explore(real): a screen is not named by how far it is scrolled", names.every((n) => n === "GreenFolio"), names.join());
+  check("explore(real): readings are not titles", ["24%", "9:41", "5:55 AM", "$76.59", "−21 min", "7 h 17 min", "49.5 ms"].every(isReading));
+  check("explore(real): titles with a number in them still are",
+    ["2 sessions", "Runs: 2 of 5 this week.", "Inbox: 1 ask", "settings_title_v2", "Thu 10 Dec 2026", "Home", "h"].every((t) => !isReading(t)));
+  check("explore(real): the clock in a status bar is not a title",
+    screenName([ios({ cls: "StatusBar", label: "Carrier", bounds: at(0, 60, 1178, 165) }), ios({ cls: "StaticText", label: "Trends", bounds: at(40, 260, 300, 80) })], 2556, "?") === "Trends");
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "explore-names-"));
+  const map = new ScreenMap("gf", dir);
+  const open = map.identify(form("0%"), "0".repeat(16), 2556, "n1");
+  const typing = map.identify([...form("24%"), ...keyboard], "f".repeat(16), 2556, "n1");
+  check("explore(real): one form with and without the iOS keyboard is one screen", open.entry.id === typing.entry.id && !typing.newEver);
+  open.entry.name = "24%";
+  map.identify(form("0%"), "0".repeat(16), 2556, "n2");
+  check("explore(real): a name an earlier night took from a scroll bar is replaced, the id kept",
+    open.entry.name === "GreenFolio" && map.byId(open.entry.id) === open.entry, open.entry.name);
+  check("explore(real): the judge looks once at a screen, and once more with the keyboard up",
+    map.firstLook("s") && !map.firstLook("s") && map.firstLook("s:keyboard") && !map.firstLook("s:keyboard"));
+
+  const controls = a11yFindings(appNodes([...form("0%"), ...keyboard]), { unit: "unknown" }, { step: "Sign in" }).filter((f) => f.check === "a11y-label");
+  check("explore(real): the app's unlabelled field is still found, the keyboard's own key is not",
+    controls.length === 1 && controls[0].detail.includes("auth.email"), controls.map((c) => c.detail).join("; "));
+  check("explore(real): an Android tree passes through whole", appNodes([node({ text: "Sprout" }), node({ id: "com.x:id/inputView2" })]).length === 2);
+
+  const issue = (cls: "broken_layout" | "clipped" | "raw_error" | "untranslated", description: string) => ({ cls, description, where: "" });
+  check("explore(real): the keyboard being open is not a broken layout", [
+    "The keyboard appears to be obscuring the bottom of the screen content, specifically the 'Create account' button and potentially causing issues with input fields.",
+    "The keyboard appears to be partially visible or overlapping the bottom of the screen content, suggesting a potential layout issue when entering password.",
+    "The numeric keypad is partially visible at the bottom of the screen, suggesting content might be cut off",
+  ].every((d) => aboutTheKeyboard(issue("broken_layout", d))));
+  check("explore(real): other layout bugs, and other bugs that mention a keyboard, are kept",
+    !aboutTheKeyboard(issue("broken_layout", "'four runs a week' is squeezed into a column two letters wide"))
+    && !aboutTheKeyboard(issue("clipped", "'Upgrade to Pl' is cut off"))
+    && !aboutTheKeyboard(issue("raw_error", "java.lang.IllegalStateException: keyboard"))
+    && !aboutTheKeyboard(issue("untranslated", "keyboard_hint_v2")));
+
+  check("explore(real): Health Connect's permission screen is not leaving the app",
+    !leftApp("com.android.healthconnect.controller", "com.taylab.homelake.dev")
+    && !leftApp("com.google.android.healthconnect.controller", "com.taylab.homelake.dev")
+    && leftApp("com.google.android.apps.nexuslauncher", "com.taylab.homelake.dev"));
+
+  // 383: the message came at step 10 and was gone by the last screenshot.
+  const step = (n: number, appeared: string[], did: string[], refused = 0): WalkStep => ({ step: n, screen: "GreenFolio", appeared, did, refused });
+  const walk = [
+    step(8, ["Enter your password."], ['Type "example@gmail.com" and press Enter']),
+    step(9, ["Couldn't reach the server. Try again in a moment."], ['Tap "Sign in"']),
+    ...Array.from({ length: 9 }, (_, i) => step(13 + i, [], ['Tap "Create an account"'])),
+    step(22, [], [], 1),
+  ];
+  const told = walkText(walk);
+  check("explore(real): the goal judge is told of a message that has gone", told.includes("Step 9") && told.includes("Couldn't reach the server"), told);
+  check("explore(real): the same step over and over is said once", told.split("\n").length === 5 && told.includes("the same again, 8 more times"), told);
+  check("explore(real): a refused action is not held against the app", /refused by the test harness/.test(told));
+  // The bug garden's 12-19 searcher, steps 1 to 6: BG-19, Back from Search goes to the sign-in page.
+  const on = (n: number, screen: string, did: string): WalkStep => ({ step: n, screen, appeared: [], did: [did], refused: 0 });
+  const searcher = [on(1, "My plants", 'Tap "Search"'), on(2, "Search", 'Type "fern" and press Enter'), on(3, "Search", 'Tap "Back"'), on(4, "Sprout", 'Tap "Continue as guest"'), on(5, "My plants", 'Tap "Search"')];
+  check("explore(real): Back that leads somewhere else is said to the judge (BG-19)",
+    [...backSurprises(searcher).keys()].join() === "3" && walkText(searcher).includes('UNEXPECTED: Back on "Search" did not return to "My plants"'), walkText(searcher));
+  check("explore(real): Back that returns, a saved form that closed, and a restart are not surprises", [
+    [on(1, "My plants", 'Tap "Fern"'), on(2, "Fern", 'Tap "Edit"'), on(3, "Edit plant", "Press back"), on(4, "Fern", "Press back"), on(5, "My plants", "")],
+    [on(1, "My plants", 'Tap "Add plant"'), on(2, "Add plant", 'Tap "Save"'), on(3, "Fern", 'Tap "Back"'), on(4, "My plants", "")],
+    [on(1, "Home", 'Tap "Search"'), { ...on(2, "Search", "Press back"), did: ["Press back", RESTARTED] }, on(3, "Sign in", "")],
+  ].every((w) => backSurprises(w).size === 0));
+  const long = walkText(Array.from({ length: 80 }, (_, i) => step(i + 1, [`message ${i + 1} ${"x".repeat(200)}`], ["Tap"])), 3000);
+  check("explore(real): a long walk keeps its start and its end", long.length < 3200 && long.includes("message 1 ") && long.includes("message 80 ") && long.includes("left out"));
+  check("explore(real): a goal fails on what the app did, not on what the tester left undone",
+    goalFrom({ achieved: false, app_problem: "Step 4: saved 'Basil', the list still shows 'Fern'", story: "r" }).met === false
+    && goalFrom({ achieved: false, app_problem: "", story: "never opened Agents" }).met === null
+    && goalFrom({ achieved: false, app_problem: "None.", story: "r" }).met === null
+    && goalFrom({ achieved: true, app_problem: "", story: "r" }).met === true
+    && goalFrom({ achieved: true, app_problem: "Step 4: Back went to the sign-in page", story: "r" }).met === false
+    && goalFrom(null).met === null);
+  check("explore(real): scroll bars and keys are not text on the screen",
+    !visibleTexts([...form("24%"), ...keyboard]).some((t) => t.includes("%") || t.includes("scroll bar") || t === "Passwords"));
 }
 
 /**

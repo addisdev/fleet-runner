@@ -35,8 +35,10 @@ import { judgeGoal, judgeVisual } from "./judge.js";
 import { leash, leftApp, snap } from "./leash.js";
 import { Conversation, convertCall, missionPrompt, systemPrompt, type ModelConfig } from "./model.js";
 import { replayThrough, type Executed } from "./replay.js";
-import type { ScreenEntry, ScreenMap } from "./screenmap.js";
+import { describeAction } from "./report.js";
+import { appNodes, screenName, type ScreenEntry, type ScreenMap } from "./screenmap.js";
 import type { Action, Actuator, CheckName, Mission, Observation, TrajectoryStep } from "./types.js";
+import { BROUGHT_BACK, RESTARTED, visibleTexts, walkText, type WalkStep } from "./walk.js";
 
 export type LoopDeps = {
   actuator: Actuator;
@@ -126,6 +128,8 @@ export type MissionResult = {
    */
   cutOff?: string;
   screen: { w: number; h: number };
+  /** What was done and what appeared, step by step, for the goal judge. */
+  walk: WalkStep[];
   stats: {
     steps: number; actions: number; misses: number; refused: number; refusedByClass: Record<string, number>;
     newScreensEver: number; screensThisRun: number; modelMs: number[]; promptTokens: number[];
@@ -188,6 +192,10 @@ export function geometryOf(o: Observation): A11yGeometry {
 export function a11yKey(detail: string): string {
   return detail.replace(/ at -?\d+,-?\d+ \(\d+x\d+\)/, "").replace(/ is \d+x\d+pt,/, " is undersized,");
 }
+
+/** What a person would call a control: its label, its text, or its id. */
+const nodeName = (n: A11yNode | null | undefined): string | undefined =>
+  (n && (n.label || n.text || n.id.split("/").pop() || "").trim().slice(0, 60)) || undefined;
 
 /** Nothing happened between two looks. */
 export function unchanged(h1: string, s1: string, h2: string, s2: string): boolean {
@@ -266,7 +274,6 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
   );
 
   const a11yDone = new Set<string>();
-  const judged = new Set<string>();
   const deadTaps = new Map<string, number>();
   let results: string[] = [];
   let lastNewStep = 0;
@@ -282,6 +289,8 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
   // Did anything touch the device after the last look? When not, that look
   // is the end state the model answered from.
   let actedSinceLook = false;
+  const walk: WalkStep[] = [];
+  let textsBefore = new Set<string>();
 
   for (let i = 1; i <= maxSteps; i++) {
     if (Date.now() > missionDeadline) { stats.endedBy = "time"; break; }
@@ -368,6 +377,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
 
     if (leftApp(obs.foreground, appId)) {
       stats.leftApp++;
+      walk[walk.length - 1]?.did.push(BROUGHT_BACK);
       stepChecks.push({ check: "left_app", detail: `${obs.foreground} is in front` });
       // Back once, then relaunch if that did not do it. Leaving is the
       // agent's doing far more often than the app's, so it is noted on the
@@ -385,6 +395,11 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
       continue;
     }
 
+    const texts = visibleTexts(obs.nodes);
+    const walked: WalkStep = { step: i, screen: place.entry.name, appeared: texts.filter((t) => !textsBefore.has(t)), did: [], refused: 0 };
+    textsBefore = new Set(texts);
+    walk.push(walked);
+
     // Accessibility is judged once per screen, and only once the screen has
     // settled: the same screen on two consecutive looks. A tree read while a
     // screen animates in can lack the text a control will have a moment later
@@ -394,7 +409,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // text of a half-visible row is not in the tree yet.
     if (obs.nodes && prevScreen === place.entry.id && !a11yDone.has(place.entry.id)) {
       a11yDone.add(place.entry.id);
-      for (const f of a11yFindings(onScreen(obs.nodes, obs.width, obs.height), geometryOf(obs), { step: place.entry.name, cap: 5 })) {
+      for (const f of a11yFindings(onScreen(appNodes(obs.nodes), obs.width, obs.height), geometryOf(obs), { step: place.entry.name, cap: 5 })) {
         if (f.check !== "a11y-label" && f.check !== "a11y-target-size") continue;
         const size = f.check === "a11y-target-size";
         flag({
@@ -405,9 +420,12 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
       }
     }
 
-    if (d.judge && place.newThisRun && !judged.has(place.entry.id) && !d.disabledChecks?.includes("visual")) {
-      judged.add(place.entry.id);
-      const v = await judgeVisual(d.judge, obs.png, { language: d.language, disabled: d.disabledVisual });
+    // Once a night per screen, and once more for an iOS form with the keyboard
+    // up: its tree carries the keyboard, it is the same screen, and what the
+    // form looks like above the keyboard is still worth one look.
+    const withKeyboard = !!obs.nodes && obs.keyboard === true && appNodes(obs.nodes).length < obs.nodes.length;
+    if (d.judge && !d.disabledChecks?.includes("visual") && d.map.firstLook(`${place.entry.id}${withKeyboard ? ":keyboard" : ""}`)) {
+      const v = await judgeVisual(d.judge, obs.png, { language: d.language, disabled: d.disabledVisual, facts: { keyboard: obs.keyboard } });
       if (v.error) d.log(`visual judge: ${v.error.slice(0, 160)}`);
       for (const issue of v.issues) {
         flag({
@@ -515,6 +533,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
           stats.refused++;
           stats.refusedByClass[verdict.danger] = (stats.refusedByClass[verdict.danger] ?? 0) + 1;
           step.refused.push({ call: call.name, reason: verdict.reason });
+          walked.refused++;
           answers.push(`refused by the harness: ${verdict.reason}`);
           continue;
         }
@@ -525,6 +544,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
           await sleep(settleMs);
           executed.push({ step: i, kind: "action", action: snapped.action, settleMs });
           step.actions.push(snapped.action);
+          walked.did.push(describeAction(snapped.action, nodeName(snapped.node) ?? (typeof call.args.element === "string" ? call.args.element : undefined)));
           stats.actions++;
           actedSinceLook = true;
           answers.push(snapped.miss ? "ok (nothing tappable at that point)" : "ok");
@@ -557,6 +577,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
       await sleep(1000);
       await actuator.launch(appId, m.launch_args).catch(() => {});
       executed.push({ step: i, kind: "relaunch" });
+      walked.did.push(RESTARTED);
       conv.say("The app crashed and the harness restarted it. Carry on exploring.");
       pending = null;
     }
@@ -581,7 +602,11 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     : stats.endedBy === "model" && endpointFailure(lastTurnError)
       ? `the model endpoint stopped answering: ${lastTurnError!.slice(0, 200)}`
       : undefined;
-  const final = await actuator.observe().catch(() => lastObs);
+  let final = await actuator.observe().catch(() => lastObs);
+  // The last step can end outside the app: Back on a first screen goes to the
+  // launcher, and the judge was shown the phone's home screen and asked about
+  // HomeLake (finding 397). The last look inside the app is the end state.
+  if (final && lastObs && leftApp(final.foreground, appId)) final = lastObs;
   if (final) {
     writeFileSync(path.join(shotsDir, "final.png"), final.png);
     const finalScreen = d.map.identify(final.nodes, dhash(final.png), final.height, d.night).entry;
@@ -607,7 +632,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // would file it as the app's, then "reproduce" it by looking again.
     const judgeable = !cutOff && stats.endedBy !== "model";
     if (judgeable && d.judge && m.success && !m.check && !d.disabledChecks?.includes("goal")) {
-      const g = await judgeGoal(d.judge, final.png, m.goal, m.success, final.nodes);
+      const g = await judgeGoal(d.judge, final.png, m.goal, m.success, final.nodes, walkText(walk));
       goal = { met: g.met, reason: g.reason };
       if (g.met === false) {
         candidates.push({
@@ -619,7 +644,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     }
   }
   d.map.save();
-  return { mission: m, steps, executed, candidates, answer, goal, bench, screen, stats, ...(cutOff ? { cutOff } : {}) };
+  return { mission: m, steps, executed, candidates, answer, goal, bench, screen, stats, walk, ...(cutOff ? { cutOff } : {}) };
 }
 
 /** How long to let the screen settle after an action before looking again. */
@@ -657,8 +682,9 @@ export async function confirm(
       }
       if (d.verifyCondition) await d.verifyCondition();
       await d.actuator.crashes(d.appId);
-      await replayThrough(d.actuator, d.appId, r.executed, c.upTo, m.launch_args);
-      const hit = await checkAgain(c, d);
+      const seen = c.check === "goal" && c.goal ? await replayWalk(c, r, d) : null;
+      if (!seen) await replayThrough(d.actuator, d.appId, r.executed, c.upTo, m.launch_args);
+      const hit = await checkAgain(c, d, seen);
       notes.push(`attempt ${k + 1}: ${hit.hit ? "reproduced" : "not reproduced"}${hit.note ? ` (${hit.note})` : ""}`);
       if (hit.hit) reproduced++;
     } catch (e) {
@@ -668,7 +694,32 @@ export async function confirm(
   return { ...c, attempts, reproduced, replayNotes: notes };
 }
 
-async function checkAgain(c: Candidate, d: LoopDeps): Promise<{ hit: boolean; note?: string }> {
+/**
+ * Replay a goal candidate and write down its walk again, from what the replay
+ * itself showed: the judge needs the same kind of evidence the second time, and
+ * the first run's screens would make it agree with itself.
+ */
+async function replayWalk(c: Candidate, r: MissionResult, d: LoopDeps): Promise<{ walk: WalkStep[]; last: Observation | null }> {
+  const walk: WalkStep[] = [];
+  let before = new Set<string>();
+  let last: Observation | null = null;
+  const look = async (step: number, did: string[]) => {
+    const o = await d.actuator.observe().catch(() => null);
+    if (!o) return;
+    if (!leftApp(o.foreground, d.appId)) last = o;
+    const texts = visibleTexts(o.nodes);
+    if (walk.length) walk[walk.length - 1].did = did;
+    walk.push({ step, screen: screenName(o.nodes, o.height, "a screen"), appeared: texts.filter((t) => !before.has(t)), did: [], refused: 0 });
+    before = new Set(texts);
+  };
+  await look(0, []);
+  await replayThrough(d.actuator, d.appId, r.executed, c.upTo, r.mission.launch_args, async (e) => {
+    await look(e.step, e.kind === "action" ? r.walk.find((w) => w.step === e.step)?.did ?? [describeAction(e.action)] : [RESTARTED]);
+  });
+  return { walk, last };
+}
+
+async function checkAgain(c: Candidate, d: LoopDeps, seen: { walk: WalkStep[]; last: Observation | null } | null = null): Promise<{ hit: boolean; note?: string }> {
   const a = d.actuator;
   switch (c.check) {
     case "crash":
@@ -704,7 +755,7 @@ async function checkAgain(c: Candidate, d: LoopDeps): Promise<{ hit: boolean; no
       await sleep(2000);
       const o = await a.observe();
       if (!o.nodes) return { hit: false, note: "no tree on replay" };
-      const again = a11yFindings(onScreen(o.nodes, o.width, o.height), geometryOf(o), { step: c.screen.name, cap: 25 })
+      const again = a11yFindings(onScreen(appNodes(o.nodes), o.width, o.height), geometryOf(o), { step: c.screen.name, cap: 25 })
         .some((f) => (f.check === "a11y-label" || f.check === "a11y-target-size") && a11yKey(f.detail) === c.key);
       return { hit: again };
     }
@@ -712,7 +763,7 @@ async function checkAgain(c: Candidate, d: LoopDeps): Promise<{ hit: boolean; no
       if (!d.judge) return { hit: false, note: "no judge configured" };
       await sleep(800);
       const o = await a.observe();
-      const v = await judgeVisual(d.judge, o.png, { language: d.language, disabled: d.disabledVisual });
+      const v = await judgeVisual(d.judge, o.png, { language: d.language, disabled: d.disabledVisual, facts: { keyboard: o.keyboard } });
       const hit = c.visualClass ? v.issues.some((i) => i.cls === c.visualClass) : v.issues.length > 0;
       return { hit, note: v.issues.map((i) => i.cls).join(", ") || "judge saw nothing" };
     }
@@ -721,8 +772,9 @@ async function checkAgain(c: Candidate, d: LoopDeps): Promise<{ hit: boolean; no
       // re-ask about, so only the judge's goal verdicts can be replayed.
       if (!d.judge || !c.goal) return { hit: false, note: c.goal ? "no judge configured" : "no success criterion to check" };
       await sleep(800);
-      const o = await a.observe();
-      const g = await judgeGoal(d.judge, o.png, c.goal.goal, c.goal.success, o.nodes);
+      const now = await a.observe();
+      const o = seen?.last && leftApp(now.foreground, d.appId) ? seen.last : now;
+      const g = await judgeGoal(d.judge, o.png, c.goal.goal, c.goal.success, o.nodes, seen ? walkText(seen.walk) : "");
       return { hit: g.met === false, note: g.reason };
     }
     default:
