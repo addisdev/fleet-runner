@@ -33,7 +33,7 @@ format at all. Small models do better with `tree_hints: true`.
 
 ## An unlabelled control that is labelled
 
-Four causes, all found on the first bug-garden night and all fixed:
+Six causes, all fixed. The first four were found on the first bug-garden night:
 
 - **Compose puts labels on children.** A list row's text and an icon button's
   `contentDescription` live on child nodes of the clickable one. The
@@ -47,6 +47,13 @@ Four causes, all found on the first bug-garden night and all fixed:
 - **A deterministic check reproduces deterministically.** Replay does not catch
   a check that is simply wrong. Your verdicts do: a class under 30% is
   switched off.
+- **The screen was not the app's.** Android's Health Connect permission screen
+  has unlabelled switches, and they were filed as the app's. Only nodes from the
+  app's own package are judged now. Where a tree names no package (Apple), the
+  whole tree is skipped unless the app is in front.
+- **XCUITest lists the picture inside a card**, also when the app hides it from
+  VoiceOver, and every Image counts as tappable by its type. A picture with no
+  label is skipped when a labelled control holds it.
 
 ## A screen is called "24%", or the keyboard is a bug
 

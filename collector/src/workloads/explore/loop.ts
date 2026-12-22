@@ -27,12 +27,12 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { a11yFindings, type A11yGeometry, type A11yNode } from "../../a11y-tree.js";
+import { a11yFindings, withoutDecorativeImages, type A11yGeometry, type A11yNode } from "../../a11y-tree.js";
 import { resolveFlow, runFlow } from "../flows.js";
 import type { Target } from "../types.js";
 import { dhash, hamming, isBlank } from "./image.js";
 import { judgeGoal, judgeVisual } from "./judge.js";
-import { leash, leftApp, snap } from "./leash.js";
+import { leash, leftApp, ownNodes, snap } from "./leash.js";
 import { Conversation, convertCall, missionPrompt, systemPrompt, type ModelConfig } from "./model.js";
 import { replayThrough, type Executed } from "./replay.js";
 import { describeAction } from "./report.js";
@@ -186,6 +186,19 @@ export function onScreen(nodes: A11yNode[], w: number, h: number): A11yNode[] {
  */
 export function geometryOf(o: Observation): A11yGeometry {
   return o.densityDpi ? { unit: "pixels", densityDpi: o.densityDpi } : { unit: "unknown" };
+}
+
+/**
+ * The accessibility problems the app has on this screen, for the night's check
+ * and its replay alike. Only the app's own nodes are judged. Pictures inside
+ * labelled controls go before the screen's edge cuts the tree, because the
+ * control may hang over the edge when its picture does not.
+ */
+export function screenA11y(o: Observation, appId: string, step: string, cap: number) {
+  if (!o.nodes) return [];
+  const own = withoutDecorativeImages(appNodes(ownNodes(o.nodes, o.foreground, appId)));
+  return a11yFindings(onScreen(own, o.width, o.height), geometryOf(o), { step, cap })
+    .filter((f) => f.check === "a11y-label" || f.check === "a11y-target-size");
 }
 
 /** An a11y finding's identity: the control and the kind of problem, without where it sat or its exact size. */
@@ -409,8 +422,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // text of a half-visible row is not in the tree yet.
     if (obs.nodes && prevScreen === place.entry.id && !a11yDone.has(place.entry.id)) {
       a11yDone.add(place.entry.id);
-      for (const f of a11yFindings(onScreen(appNodes(obs.nodes), obs.width, obs.height), geometryOf(obs), { step: place.entry.name, cap: 5 })) {
-        if (f.check !== "a11y-label" && f.check !== "a11y-target-size") continue;
+      for (const f of screenA11y(obs, appId, place.entry.name, 5)) {
         const size = f.check === "a11y-target-size";
         flag({
           check: "a11y", severity: "low", source: "oracle", key: a11yKey(f.detail),
@@ -755,8 +767,7 @@ async function checkAgain(c: Candidate, d: LoopDeps, seen: { walk: WalkStep[]; l
       await sleep(2000);
       const o = await a.observe();
       if (!o.nodes) return { hit: false, note: "no tree on replay" };
-      const again = a11yFindings(onScreen(appNodes(o.nodes), o.width, o.height), geometryOf(o), { step: c.screen.name, cap: 25 })
-        .some((f) => (f.check === "a11y-label" || f.check === "a11y-target-size") && a11yKey(f.detail) === c.key);
+      const again = screenA11y(o, d.appId, c.screen.name, 25).some((f) => a11yKey(f.detail) === c.key);
       return { hit: again };
     }
     case "visual": {
