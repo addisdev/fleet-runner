@@ -11,9 +11,7 @@
  * calling the same functions they always did. There is one definition of "is
  * this app installed", and it answers the same on both sides of the move.
  */
-import { mkdtempSync, readFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { devicectlJson } from "../drivers/devicectl.js";
 import { exec } from "../fleet-client.js";
 import type { Target } from "./types.js";
 
@@ -36,9 +34,7 @@ export async function hasApp(target: Target, appId: string): Promise<boolean> {
     if (target.platform === "android") {
       await exec(ADB, ["-s", target.id, "shell", "pm", "path", appId], { timeout: 15_000 });
     } else if (target.kind === "device") {
-      const out = path.join(mkdtempSync(path.join(os.tmpdir(), "fleet-dc-")), "apps.json");
-      await exec("xcrun", ["devicectl", "device", "info", "apps", "--device", target.id, "--json-output", out], { timeout: 30_000 });
-      const parsed = JSON.parse(readFileSync(out, "utf8")) as { result?: { apps?: { bundleIdentifier: string }[] } };
+      const parsed = JSON.parse(await devicectlJson(["device", "info", "apps", "--device", target.id])) as { result?: { apps?: { bundleIdentifier: string }[] } };
       return (parsed.result?.apps ?? []).some((a) => a.bundleIdentifier === appId);
     } else {
       await exec("xcrun", ["simctl", "get_app_container", target.id, appId], { timeout: 15_000 });
@@ -187,9 +183,7 @@ export async function batteryPct(target: Target): Promise<number | null> {
     if (target.kind === "device") {
       // devicectl exposes battery via device info; the fleet runner's beacon
       // is the primary source on real iPhones — this is the host-side cross-check.
-      const out = path.join(mkdtempSync(path.join(os.tmpdir(), "fleet-dc-")), "info.json");
-      await exec("xcrun", ["devicectl", "device", "info", "details", "--device", target.id, "--json-output", out], { timeout: 30_000 });
-      const txt = readFileSync(out, "utf8");
+      const txt = await devicectlJson(["device", "info", "details", "--device", target.id]);
       const m = /"batteryLevel"\s*:\s*([0-9.]+)/.exec(txt);
       return m ? Math.round(Number(m[1]) * (Number(m[1]) <= 1 ? 100 : 1)) : null;
     }

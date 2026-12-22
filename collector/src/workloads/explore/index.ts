@@ -23,7 +23,7 @@
  * mission bench (B4) the plan compares models on.
  */
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -336,6 +336,14 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
     }
   } finally {
     if (job.targets?.exclusive) await ctx.locks.release(job.job_id);
+    // The builds go; the screenshots and trajectories stay for whoever studies
+    // the run. An iOS build is there twice (the zip, and `unpackApp`'s folder
+    // beside it), and those were most of the 4.6 GB these folders held on ultra.
+    for (const f of [appFile, previousFile]) {
+      if (!f) continue;
+      rmSync(f, { force: true });
+      rmSync(`${f.replace(/\.zip$/, "")}-unpacked`, { recursive: true, force: true });
+    }
   }
   // The night failed if any device explored nothing. A device that found bugs
   // is a device that worked: findings are the output, not the failure. A short

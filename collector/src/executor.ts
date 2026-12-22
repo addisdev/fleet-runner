@@ -57,7 +57,7 @@ import { ADB, batteryPct, ensureAwake, hasApp, launchApp, processAlive } from ".
 import { FLOWS_DIR, MAESTRO, MAESTRO_OUTPUT_FLAG, resolveFlow, runFlow, uploadFlowShots } from "./workloads/flows.js";
 import { discoverWorkloads, resolveRun, type LoadedWorkload } from "./workloads/registry.js";
 import { bundledNames } from "./workloads/static.js";
-import { prepareInstallable } from "./workloads/install/index.js";
+import { discardInstallable, prepareInstallable } from "./workloads/install/index.js";
 import { fetchRegressions, regressionApp, runRegressions, type RegressionFlow, type RegressionResult } from "./workloads/regressions.js";
 import type { Target, WorkloadCtx } from "./workloads/types.js";
 
@@ -803,6 +803,7 @@ async function runUiTest(job: Job) {
     );
   }
   } finally {
+    if (installable) discardInstallable(installable);
     if (granted) await releaseLocks(job.job_id);
   }
   await postResult({ job_id: job.job_id, device_id: `host:${NAME}`, iter: 0, final: true, ok: allOk });

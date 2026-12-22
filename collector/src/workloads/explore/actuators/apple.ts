@@ -38,7 +38,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
-  createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
+  createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync,
   rmSync, statSync, writeFileSync, type WriteStream,
 } from "node:fs";
 import net from "node:net";
@@ -46,6 +46,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isTappableType, type A11yNode } from "../../../a11y-tree.js";
+import { devicectlJson } from "../../../drivers/devicectl.js";
 import { exec } from "../../../fleet-client.js";
 import { parseSimCrashLog } from "../../../soak-samples.js";
 import type { Target } from "../../types.js";
@@ -988,15 +989,10 @@ export class AppleActuator implements Actuator {
  * documented to do, and neither has been seen to happen here.
  */
 async function deviceTunnelAddress(udid: string): Promise<string | null> {
-  const out = path.join(mkdtempSync(path.join(os.tmpdir(), "fleet-dc-")), "details.json");
   try {
-    await exec("xcrun", ["devicectl", "device", "info", "details", "--device", udid, "--json-output", out],
-      { timeout: 30_000 });
-    return tunnelAddressFromDevicectl(JSON.parse(readFileSync(out, "utf8")));
+    return tunnelAddressFromDevicectl(JSON.parse(await devicectlJson(["device", "info", "details", "--device", udid])));
   } catch {
     return null;
-  } finally {
-    rmSync(path.dirname(out), { recursive: true, force: true });
   }
 }
 

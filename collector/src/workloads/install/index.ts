@@ -15,7 +15,7 @@
 // meant adding a platform meant editing a workload that has nothing to do with
 // platforms. The target now names the driver that found it, and the driver
 // installs. Adding tvOS took zero lines here.
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { exec, NoTargetsError } from "../../fleet-client.js";
@@ -59,6 +59,15 @@ export async function prepareInstallable(
   return apk;
 }
 
+/**
+ * Remove the folder `prepareInstallable` made, once every device has the build.
+ * Both shapes it returns sit directly in that folder. A build is 60-160 MB, and
+ * one stayed behind per job: 4 GB of them on ultra on 2026-12-22.
+ */
+export function discardInstallable(installable: string): void {
+  rmSync(path.dirname(installable), { recursive: true, force: true });
+}
+
 export async function run(job: Job, ctx: WorkloadCtx): Promise<void> {
   const app = job.app;
   if (!app) throw new Error("install job needs an app ref");
@@ -69,6 +78,7 @@ export async function run(job: Job, ctx: WorkloadCtx): Promise<void> {
   const installable = await prepareInstallable(app, ctx.fetchArtifact);
 
   let allOk = true;
+  try {
   for (const target of targets) {
     let ok = true;
     let error: string | undefined;
@@ -88,6 +98,9 @@ export async function run(job: Job, ctx: WorkloadCtx): Promise<void> {
     }
     await ctx.postResult({ job_id: job.job_id, device_id: target.id, iter: 0, ok, error });
     ctx.log(`install ${app.name}@${app.build} on ${target.id} (${platform}): ${ok ? "ok" : "FAILED"}`);
+  }
+  } finally {
+    discardInstallable(installable);
   }
   await ctx.postResult({ job_id: job.job_id, device_id: `host:${ctx.host}`, iter: 0, final: true, ok: allOk });
 }
