@@ -14,7 +14,7 @@ import { parseNetworkProfile } from "../src/network-shape.js";
 import { runPowerChecks } from "../src/power.test.js";
 import { runEvalChecks } from "../src/api/evals.test.js";
 import { runDeviceParserChecks } from "../src/device-parsers.test.js";
-import { runDriverChecks, runDescriptorChecks } from "../src/drivers/drivers.test.js";
+import { runDevicectlFolderChecks, runDriverChecks, runDescriptorChecks } from "../src/drivers/drivers.test.js";
 import { runZipChecks } from "../src/zip-dir.test.js";
 import { runTailnetChecks } from "../src/tailnet.test.js";
 import { runConfigChecks } from "../src/config.test.js";
@@ -2853,6 +2853,7 @@ runDeviceParserChecks(check);
 // throws, to prove one broken driver cannot empty the shelf.
 await runDriverChecks(check);
 runDescriptorChecks(check);
+await runDevicectlFolderChecks(check);
 
 // --- reading a build's size ---
 //

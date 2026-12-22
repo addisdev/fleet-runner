@@ -22,6 +22,7 @@ a CI job fails when they disagree.
 
 ### Fixed
 
+- **collector**: a host's temp folder no longer fills up. Every `devicectl` query left a folder behind, and every `install`, `ui-test` and `explore` job left its copy of the build (one host had 20,000 folders and 8 GB after nine days). Explore keeps its screenshots and trajectories, as before.
 - **collector**: explore's accessibility check judges only what the app under test drew. The unlabelled switches on Android's Health Connect permission screen were filed as the app's.
 - **collector**: a picture inside a labelled button or card is no longer reported as an unlabelled control, in explore and in `a11y-audit`. XCUITest lists such pictures even when the app hides them from VoiceOver.
 - **collector**: the example GreenFolio sign-in flow, which explore missions start from, matches the app's current screens again. It works on a new install (welcome), a signed-out phone and one that is still signed in, and dismisses the passkey offer after signing in.

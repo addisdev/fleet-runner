@@ -15,7 +15,7 @@
  * devicectl names, which is what makes a tvOS `install` land on real hardware
  * rather than only on a simulator.
  */
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { exec } from "../fleet-client.js";
@@ -23,11 +23,28 @@ import { applePlatform, physicalApple, type IosDeviceInfo } from "../targets.js"
 import type { Target } from "../workloads/types.js";
 import type { Driver } from "./types.js";
 
+/**
+ * Run one devicectl query and return the JSON text it writes.
+ *
+ * devicectl answers only into a file, so every call needs a folder, and the
+ * folder goes again whether the call worked or not. It used to stay: the device
+ * list is polled all day, and ultra held 20,021 `fleet-dc-*` folders on
+ * 2026-12-22, a quarter of everything in its temp folder.
+ */
+export async function devicectlJson(args: string[], run: typeof exec = exec): Promise<string> {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fleet-dc-"));
+  try {
+    const out = path.join(dir, "out.json");
+    await run("xcrun", ["devicectl", ...args, "--json-output", out], { timeout: 30_000 });
+    return readFileSync(out, "utf8");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 export async function devicectlDevices(): Promise<IosDeviceInfo[]> {
   try {
-    const out = path.join(mkdtempSync(path.join(os.tmpdir(), "fleet-dc-")), "devices.json");
-    await exec("xcrun", ["devicectl", "list", "devices", "--json-output", out], { timeout: 30_000 });
-    const parsed = JSON.parse(readFileSync(out, "utf8")) as {
+    const parsed = JSON.parse(await devicectlJson(["list", "devices"])) as {
       result?: {
         devices?: {
           identifier: string;

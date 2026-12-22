@@ -11,15 +11,18 @@
  * paths are ever exercised is against a recorded response — and they are the
  * paths that decide whether an Apple TV is a fleet device or an invisible one.
  */
+import { existsSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { parseAdbDevices } from "./adb.js";
 import { bootedFrom } from "./simctl.js";
-import { targetsFrom } from "./devicectl.js";
+import { devicectlJson, targetsFrom } from "./devicectl.js";
 import { parseSsdpLocation, parseDeviceInfo, rokuTargetId, mSearchDatagram, isRokuReply, multicastInterfaces } from "./roku.js";
 import { dedupe, listAllTargets, driverNamed, DRIVERS } from "./index.js";
 import { applePlatform, simulatorPlatform, physicalApple, type IosDeviceInfo } from "../targets.js";
 import { devicePlatform, deviceKind } from "../api/shared.js";
 import type { Target } from "../workloads/types.js";
 import type { Driver } from "./types.js";
+import { discardInstallable, prepareInstallable } from "../workloads/install/index.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
 
@@ -265,4 +268,34 @@ export function runDescriptorChecks(check: Check) {
   check("an undeclared kind is null, never a guess", deviceKind({ os: "android-14" }) === null);
   check("an empty kind string is null", deviceKind({ kind: "" }) === null);
   check("a non-string kind is null", deviceKind({ kind: 7 }) === null);
+}
+
+/**
+ * devicectl answers into a file. The folder that holds it is gone afterward,
+ * also when devicectl failed: 20,021 of them were on ultra by 2026-12-22. The
+ * same for the folder a job's build is fetched into.
+ */
+export async function runDevicectlFolderChecks(check: Check) {
+  let out = "";
+  const answers = (async (_cmd: string, args: string[]) => {
+    out = args[args.indexOf("--json-output") + 1]!;
+    writeFileSync(out, '{"result":{}}');
+    return { stdout: "", stderr: "" };
+  }) as unknown as Parameters<typeof devicectlJson>[1];
+  const fails = (async (_cmd: string, args: string[]) => {
+    out = args[args.indexOf("--json-output") + 1]!;
+    throw new Error("no such device");
+  }) as unknown as Parameters<typeof devicectlJson>[1];
+
+  check("devicectlJson returns what devicectl wrote", await devicectlJson(["list", "devices"], answers) === '{"result":{}}');
+  check("and leaves no folder behind", out !== "" && !existsSync(path.dirname(out)), out);
+  const failed = await devicectlJson(["list", "devices"], fails).then(() => false, () => true);
+  check("a devicectl failure is still a failure", failed);
+  check("and leaves no folder behind either", !existsSync(path.dirname(out)), out);
+
+  const apk = await prepareInstallable({ name: "app", build: "1", sha256: "ab", platform: "android" } as Parameters<typeof prepareInstallable>[0],
+    async (_sha, file) => { writeFileSync(file, "apk"); });
+  const fetched = existsSync(apk);
+  discardInstallable(apk);
+  check("a job's build is fetched, and its folder goes when the job is done", fetched && !existsSync(path.dirname(apk)), apk);
 }
