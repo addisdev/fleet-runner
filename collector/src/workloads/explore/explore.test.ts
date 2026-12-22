@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PNG } from "pngjs";
-import { a11yFindings, type A11yNode } from "../../a11y-tree.js";
+import { a11yFindings, parseUiautomatorDump, type A11yNode } from "../../a11y-tree.js";
 import { XCODE_FIRST_LAUNCH, unpackApp } from "./actuators/apple.js";
 import { escapeInputText, focusLine, launchExtras, parseAnrEvents, parseForeground, parseImeShown, pngSize } from "./actuators/android.js";
 import { conditionsFor, parseConditions, parseProcessFontScale } from "./conditions.js";
@@ -24,7 +24,7 @@ import { dhash, hamming, isBlank, shrinkForModel } from "./image.js";
 import { fileable, gatewayKey, missingFlowVars, modelConfigs, paramsProblem, pickCandidates } from "./index.js";
 import { aboutTheKeyboard, goalFrom, parseJsonLoose, visualIssuesFrom } from "./judge.js";
 import { leash, leftApp, snap } from "./leash.js";
-import { benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, type LoopDeps } from "./loop.js";
+import { benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, screenA11y, type LoopDeps } from "./loop.js";
 import { changedWords, loadMissions, missionProblem, orderMissions } from "./missions.js";
 import { convertCall, elementHints, parseInlineCalls, parseToolCalls } from "./model.js";
 import { toMaestro, type Executed } from "./replay.js";
@@ -169,6 +169,7 @@ export async function runExploreChecks(check: Check): Promise<void> {
   check("explore: the screen map recognises a revisit", a1.newEver && !a2.newEver && a1.entry.id === a2.entry.id && a1.entry.name === "My plants", a1.entry.name);
 
   realNightChecks(check);
+  whoseControlChecks(check);
 
   // --- pixels ---------------------------------------------------------------
   const flat = new PNG({ width: 100, height: 200 });
@@ -405,6 +406,56 @@ function realNightChecks(check: Check) {
     && goalFrom(null).met === null);
   check("explore(real): scroll bars and keys are not text on the screen",
     !visibleTexts([...form("24%"), ...keyboard]).some((t) => t.includes("%") || t.includes("scroll bar") || t === "Passwords"));
+}
+
+/**
+ * Whose control it is, and whether it is one: the trees of the night of
+ * 2026-12-21, cut down. HomeLake on Health Connect's permission screen (finding
+ * 403) and Dozehound's Home on an Apple TV simulator (172).
+ */
+function whoseControlChecks(check: Check) {
+  const app = "com.taylab.homelake.dev", hc = "com.android.healthconnect.controller";
+  const look = (nodes: A11yNode[], foreground: string | null, w = 1080, h = 2400) =>
+    ({ png: Buffer.alloc(0), width: w, height: h, nodes, treeSource: "test", foreground, focus: null, keyboard: null }) as Observation;
+  const labels = (o: Observation, appId: string) => screenA11y(o, appId, "s", 25).filter((f) => f.check === "a11y-label").map((f) => f.detail);
+
+  const switches = (pkg: string) => parseUiautomatorDump(`<?xml version='1.0'?><hierarchy rotation="0">
+    <node class="android.widget.FrameLayout" package="${pkg}" clickable="false" bounds="[0,0][1080,2400]">
+      <node class="android.widget.TextView" package="${pkg}" text="Allow all" clickable="false" bounds="[116,1180][755,1251]" />
+      <node class="android.widget.Switch" package="${pkg}" resource-id="android:id/switch_widget" checkable="true" bounds="[818,1152][964,1278]" />
+    </node></hierarchy>`).nodes;
+  check("explore(real): a system screen's unlabelled switch is not the app's bug (403)", labels(look(switches(hc), hc), app).length === 0);
+  check("explore(real): the same switch in the app is still filed", labels(look(switches(app), app), app).length === 1);
+  const theirs = switches(hc).map((n) => ({ ...n, bounds: n.bounds && { ...n.bounds, y: n.bounds.y - 600 } }));
+  const mixed = labels(look([...switches(app), ...theirs], hc), app);
+  check("explore(real): with both on screen, only the app's own is filed", mixed.length === 1 && mixed[0].includes("818,1152"), mixed.join("; "));
+  const bare = switches(app).map(({ pkg: _pkg, ...n }) => n);
+  check("explore(real): a tree that names no package is judged by what is in front",
+    labels(look(bare, "com.apple.springboard"), app).length === 0 && labels(look(bare, app), app).length === 1 && labels(look(bare, null), app).length === 1);
+
+  const tv = "com.taylab.dozehound";
+  const el = (cls: string, label: string, depth: number, x: number, y: number, w: number, h: number) =>
+    node({ cls, label, depth, tappable: ["Button", "Image", "TabBar"].includes(cls), bounds: { x, y, w, h } });
+  const home = (card: string) => [
+    el("Application", "Dozehound", 0, 0, 0, 1920, 1080),
+    el("Button", card, 6, 90, 610, 400, 321),
+    el("Image", "", 7, 90, 610, 400, 225),
+    ...(card ? [el("StaticText", "Meadow", 7, 90, 855, 120, 40)] : []),
+  ];
+  const seen = (nodes: A11yNode[]) => labels(look(nodes, tv, 1920, 1080), tv);
+  check("explore(real): the picture in a labelled card is not an unlabelled control (172)", seen(home("Meadow, on now.")).length === 0, seen(home("Meadow, on now.")).join("; "));
+  check("explore(real): a card with no label at all is still filed", seen(home("")).some((d) => d.startsWith("Button")), seen(home("")).join("; "));
+  check("explore(real): a card that hangs over the edge still labels its picture",
+    seen([el("Button", "Trail Walk, on now.", 6, 90, 800, 352, 294), el("Image", "", 7, 90, 800, 352, 198)]).length === 0);
+  check("explore(real): a picture beside a labelled button, or in a tab bar, is still filed",
+    seen([el("Button", "Settings", 6, 1647, 60, 183, 76), el("Image", "", 6, 90, 610, 400, 225)]).length === 1
+    && seen([el("TabBar", "Tab Bar", 6, 0, 900, 1900, 100), el("Image", "", 7, 90, 910, 80, 80)]).length === 1);
+  check("explore(real): an unlabelled button inside a labelled one is still filed",
+    seen([el("Button", "Meadow", 6, 90, 610, 400, 321), el("Button", "", 7, 400, 620, 60, 60)]).length === 1);
+  check("explore(real): a clickable Android picture in a labelled row is still filed", labels(look([
+    node({ cls: "android.view.View", label: "Fern", depth: 1, pkg: app, bounds: { x: 0, y: 600, w: 1000, h: 200 } }),
+    node({ cls: "android.widget.ImageView", id: "more", depth: 2, pkg: app, bounds: { x: 800, y: 640, w: 126, h: 126 } }),
+  ], app), app).length === 1);
 }
 
 /**

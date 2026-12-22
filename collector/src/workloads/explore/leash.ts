@@ -163,3 +163,17 @@ export function leftApp(foreground: string | null, appId: string): boolean {
   if (!foreground || foreground === appId) return false;
   return !TRANSIENT_FOREGROUND.some((re) => re.test(foreground));
 }
+
+/**
+ * The nodes the app under test drew: the only ones it can be blamed for.
+ *
+ * A transient screen is let be, not judged. Android's Health Connect permission
+ * screen has switches with no label, and they were filed as HomeLake's (finding
+ * 403). Android names the package on every node, so a system dialog over the app
+ * is told apart node by node. Elsewhere the whole tree is read from whatever is
+ * in front, so what is in front decides; null means the platform cannot say, and
+ * the tree is then the app's.
+ */
+export function ownNodes(nodes: A11yNode[], foreground: string | null, appId: string): A11yNode[] {
+  return nodes.filter((n) => (n.pkg || foreground || appId) === appId);
+}
