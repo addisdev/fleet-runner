@@ -120,7 +120,7 @@ export function androidTvParams(job: Job): { package: string; flows: string[] | 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "params.androidtv must be an object: { package, flows? }";
   const o = raw as Record<string, unknown>;
   if (typeof o.package !== "string" || !/^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/.test(o.package)) {
-    return "params.androidtv.package must be an Android application id, like com.taylab.dozehound";
+    return "params.androidtv.package must be an Android application id, like com.taylab.sleepymeadow";
   }
   if (o.flows !== undefined && !(Array.isArray(o.flows) && o.flows.every((f) => typeof f === "string"))) {
     return "params.androidtv.flows must be a list of flow names or paths";

@@ -18,6 +18,9 @@ a CI job fails when they disagree.
 
 ### Changed
 
+- **Dozehound's TV runs look for `com.taylab.sleepymeadow.debug`.** The Android app's id changed
+  (addisdev/dozehound#359). Apple's bundle id did not. Re-seed the schedules once a nightly build with the new
+  id is on the collector.
 - **collector**: the example GreenFolio smoke flow matches the app's signed-out screens again. It passes on a build that opens on the welcome and on one that opens straight on the sign-in form.
 
 ### Fixed

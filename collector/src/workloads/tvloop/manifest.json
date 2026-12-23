@@ -28,7 +28,7 @@
         "properties": {
           "package": {
             "type": "string",
-            "description": "The app's Android application id, e.g. com.taylab.dozehound.debug. tvloop launches it and filters its logs by it."
+            "description": "The app's Android application id, e.g. com.taylab.sleepymeadow.debug. tvloop launches it and filters its logs by it."
           },
           "flows": {
             "type": "array",

@@ -3,7 +3,7 @@
 //   npx tsx scripts/explore-tv-check.ts --fake-roku
 //   npx tsx scripts/explore-tv-check.ts --roku 127.0.0.1 --ecp-port 61421 --dev-port 61423 \
 //       --console-port 61424 --agent-port 61425            (a fakeroku you started yourself)
-//   npx tsx scripts/explore-tv-check.ts --android emulator-5554 --app com.taylab.dozehound.debug \
+//   npx tsx scripts/explore-tv-check.ts --android emulator-5554 --app com.taylab.sleepymeadow.debug \
 //       [--apk path/to/app-debug.apk]
 //   ... --missions      also run each mission's known answer and check its `check` block
 //   ... --out DIR       where screenshots go (default: a temp dir, printed)
@@ -292,7 +292,7 @@ async function rokuCheck() {
 
 async function androidCheck() {
   const serial = arg("android")!;
-  const appId = arg("app") ?? "com.taylab.dozehound.debug";
+  const appId = arg("app") ?? "com.taylab.sleepymeadow.debug";
   const apk = arg("apk");
   console.log(`\n== Android TV ${serial}, app ${appId}`);
   const target = { id: serial, platform: "android", driver: "adb" };
