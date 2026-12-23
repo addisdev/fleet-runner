@@ -18,7 +18,7 @@ a CI job fails when they disagree.
 
 ### Added
 
-- **Findings take a new check, `first_run`.** A nightly film of an app's first minutes can report that it stopped. The brain never switches this check off, never files a GitHub issue for it and leaves it out of the morning digest, because the Release agent handles it.
+- **Findings take a new check, `first_run`.** A nightly film of an app's first minutes can report that it stopped. The brain never switches this check off, never files a GitHub issue for it and leaves it out of the morning digest, because the Release agent handles it. ([#171](https://github.com/addisdev/fleet-runner/pull/171))
 
 ### Changed
 
