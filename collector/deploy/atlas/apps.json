@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "root": "~/atlas",
+  "keep": 3,
+  "min_free_gb": 25,
+  "apps": [
+    {
+      "folder": "homelake",
+      "app": "HomeLake",
+      "platform": "iPhone",
+      "household": "Invented. The walk starts HomeLake's phone sandbox (scripts/phone-sandbox.py), whose people, home and numbers are made up, on a new simulator that has never joined a real hub.",
+      "trigger": { "kind": "tester-build", "repo": "addisdev/homelake", "workflow": "ios-release.yml" },
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+      "runtime": "iOS",
+      "minutes": 20,
+      "min_pictures": 25,
+      "walk": {
+        "recipe": "lab/atlas/homelake.json",
+        "platform": "ios",
+        "env": { "E2E_THEMES": "dark" },
+        "ports": [18883, 18885],
+        "until": "ScreensTests testDayOne\\]' passed",
+        "give_up": "ScreensTests testDayOne\\]' failed"
+      },
+      "rename": [["\\.dayone$", ""]],
+      "leave_out": "^((space-)?lab|pairing-confirm|sent-today|widget-home|privacy-cover|checkin-from-widget)\\.|\\.full$"
+    },
+    {
+      "folder": "sleepy-meadow-tv",
+      "app": "Sleepy Meadow",
+      "platform": "Apple TV",
+      "household": "None. Signed out, with the app's bundled example channels, and built with no backend address.",
+      "trigger": { "kind": "night-build", "dir": "~/explore/builds", "name": "dozehound-tvos" },
+      "device_type": "com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-1080p",
+      "runtime": "tvOS",
+      "minutes": 15,
+      "min_pictures": 9,
+      "launches": {
+        "args": ["-uiTestSignedOut", "-uiTestStubCatalog"],
+        "screens": [
+          { "screen": "home", "args": ["-uiTestShowHome", "-uiTestIdleSeconds", "600"] },
+          { "screen": "first-run", "args": ["-uiTestFirstRun"] },
+          { "screen": "leaving-home", "args": ["-uiTestShowLeavingHome"] },
+          { "screen": "settings", "args": ["-uiTestShowSettings"] },
+          { "screen": "privacy", "args": ["-uiTestShowPrivacy"] },
+          { "screen": "about", "args": ["-uiTestShowAbout"] },
+          { "screen": "your-dog", "args": ["-uiTestStubYourDog", "-uiTestShowYourDog"] },
+          { "screen": "day-plan", "args": ["-uiTestStubPro", "-uiTestStubProOwned", "-uiTestShowDayPlan"] },
+          { "screen": "pro", "args": ["-uiTestStubPro", "-uiTestStubPlans", "-uiTestShowPaywall"] },
+          { "screen": "connect-this-tv", "args": ["-uiTestShowLink"] },
+          { "screen": "cannot-connect", "args": ["-uiTestShowError"] },
+          { "screen": "paused", "args": ["-uiTestPaused"] },
+          { "screen": "sleep-shelf", "args": ["-uiTestSleepShelf", "-uiTestStubSleep", "-uiTestShowHome", "-uiTestIdleSeconds", "600"] }
+        ]
+      }
+    }
+  ]
+}

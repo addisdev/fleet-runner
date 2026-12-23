@@ -242,6 +242,54 @@ of `collector/scripts/atlas.ts`).
 One device per platform, on purpose: the atlas is a record of the app, not a
 device matrix (that is `locale-shots` and `a11y-audit`).
 
+### Once per build, on its own
+
+Nothing queues an atlas job by itself: the workload waits for somebody to ask
+for a version. `collector/scripts/atlas-night.ts` asks. A host's night queue
+runs it every night, and for each app in `collector/deploy/atlas/apps.json` it
+looks for a build it has not photographed yet. With none it ends in seconds.
+Several builds since last night are one capture, of the newest.
+
+| `trigger.kind` | The build | How the screens are taken |
+|---|---|---|
+| `tester-build` | The newest successful run of a release workflow that was started by hand (`repo`, `workflow`; read with `gh`) | `walk`: the app's own atlas recipe, from a checkout of that build's commit |
+| `night-build` | The simulator build `nightly-builds.sh` left in `dir` tonight | `launches`: the build started once per screen with a debug launch argument. Nothing is built, which is what makes a TV app cheap |
+
+```text
+~/atlas/captures/<YYYY-MM-DD>/<folder>/<screen>__<variant>.png
+~/atlas/captures/<YYYY-MM-DD>/<folder>/status.json
+~/atlas/state.json                        the last build of each folder, and whether it is done
+~/atlas/repos/<folder>                    its own checkout; build products are removed after each walk
+```
+
+`status.json` holds `app`, `platform`, `household`, `build`, `commit`, `built`,
+`device`, `started`, `finished`, `minutes`, `pictures`, `complete` and `error`.
+A set is filled aside and renamed into place, so a folder with a `finished`
+time is whole. `complete: false` means the walk stopped early: a screen missing
+from that set is not a screen the app lost.
+
+- **Whose data it is has to be said.** An app with no `household` line is
+  refused. Every simulator is made for the run and deleted after it, so no
+  signed-in account can be on it, and a walk does not start while another
+  process holds one of its `ports`.
+- **`minutes` is a hard limit**, the build included. A walk past it is stopped
+  with everything it started, and the pictures it had are kept.
+- **`until` ends a walk early, as finished**, at the first line of its output
+  that matches: a walk's later parts can cost more than they show every build.
+  `give_up` ends it as failed.
+- **`min_pictures`**: a smaller set is a walk that broke, so it is not
+  published and the build is tried on one more night.
+- **A TV's Home Screen is not a screen of the app.** Each launch is compared
+  with the Home Screen before it, tried once more, then left out and named in
+  `error`.
+- **A failed build is left after its second night**, until the next one.
+- **`keep`** (3) captures per folder stay; below `min_free_gb` (25) nothing runs.
+
+`npx tsx scripts/atlas-night.ts --dry-run` says what tonight would do. To
+schedule it, copy `deploy/atlas/night/screen-atlas.json` to
+`~/night/recurring/`. Its place in the queue is after `fleet-explore-builds`,
+which makes the TV build.
+
 ## `tvloop`
 
 Runs [tvloop](../explore/surfaces.md#roku-through-tvloop)'s hardware suite

@@ -16,6 +16,10 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **The Screen Atlas runs itself, once per build.** `collector/scripts/atlas-night.ts`, for a host's night queue, photographs an app's screens when there is a build it has not seen, and ends in seconds when there is not. It can also photograph a TV app from a build that already exists, with no walk. The apps are in `collector/deploy/atlas/apps.json`; [the page](docs/workloads/host.md#once-per-build-on-its-own) has the folder and file format.
+
 ### Changed
 
 - **Dozehound's TV runs look for `com.taylab.sleepymeadow.debug`.** The Android app's id changed
@@ -25,6 +29,7 @@ a CI job fails when they disagree.
 
 ### Fixed
 
+- **collector**: an atlas walk that reaches its time limit is stopped with everything it started. Only its script was, and the build or test inside it ran on.
 - **collector**: a host's temp folder no longer fills up. Every `devicectl` query left a folder behind, and every `install`, `ui-test` and `explore` job left its copy of the build (one host had 20,000 folders and 8 GB after nine days). Explore keeps its screenshots and trajectories, as before.
 - **collector**: explore's accessibility check judges only what the app under test drew. The unlabelled switches on Android's Health Connect permission screen were filed as the app's.
 - **collector**: a picture inside a labelled button or card is no longer reported as an unlabelled control, in explore and in `a11y-audit`. XCUITest lists such pictures even when the app hides them from VoiceOver.

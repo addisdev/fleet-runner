@@ -1,0 +1,15 @@
+{
+  "name": "screen-atlas",
+  "owner": "fleet-runner",
+  "command": [
+    "bash",
+    "-lc",
+    "source ~/explore/env.sh && cd ~/fleet-runner/collector && npx tsx scripts/atlas-night.ts"
+  ],
+  "priority": 55,
+  "needs_gb": 10,
+  "unloads_shelf": false,
+  "max_minutes": 45,
+  "nights": "daily",
+  "wait_minutes": 120
+}

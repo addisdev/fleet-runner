@@ -25,7 +25,7 @@
  * (scripts/atlas.ts) run the walk.
  */
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -382,9 +382,38 @@ ${body}
 `;
 }
 
+/**
+ * A command's pid and those of everything it started, from `ps -axo pid=,ppid=`.
+ * Nothing for 0 and 1: to a signal those mean this process's own group and the
+ * whole system, and a caller with no pid must not reach either.
+ */
+export function treeOf(pid: number, ps: string): number[] {
+  if (!Number.isInteger(pid) || pid <= 1) return [];
+  const kids = new Map<number, number[]>();
+  for (const line of ps.split("\n")) {
+    const [p, pp] = line.trim().split(/\s+/).map(Number);
+    if (p > 1 && pp > 1) kids.set(pp, [...(kids.get(pp) ?? []), p]);
+  }
+  const pids = [pid];
+  for (let i = 0; i < pids.length; i++) pids.push(...(kids.get(pids[i]) ?? []));
+  return pids;
+}
+
+/**
+ * Stop a walk and everything it started. A walk is a shell script around
+ * xcodebuild and a sandbox server: a signal to the script alone waits behind
+ * its running child, so the walk would go on past its time.
+ */
+export function stopWalk(pid: number): void {
+  const ps = process.platform === "win32" ? "" : spawnSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).stdout ?? "";
+  for (const p of treeOf(pid, ps)) {
+    try { process.kill(p, "SIGTERM"); } catch { /* already gone */ }
+  }
+}
+
 /** Run a command to completion, with its output going to `log`. Resolves the exit code. */
 export function runLogged(
-  argv: string[], o: { cwd: string; env: NodeJS.ProcessEnv; timeoutS: number; log: (line: string) => void; onTick?: () => void },
+  argv: string[], o: { cwd: string; env: NodeJS.ProcessEnv; timeoutS: number; log: (line: string) => void; onTick?: () => void; onStart?: (pid: number) => void },
 ): Promise<number> {
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>;
@@ -396,8 +425,12 @@ export function runLogged(
       resolve(127);
       return;
     }
+    if (child.pid) o.onStart?.(child.pid);
     const tick = o.onTick ? setInterval(o.onTick, 60_000) : null;
-    const kill = setTimeout(() => child.kill("SIGTERM"), o.timeoutS * 1000);
+    const kill = setTimeout(() => {
+      o.log(`atlas: stopped at its limit of ${Math.round(o.timeoutS / 60)} minutes`);
+      if (child.pid) stopWalk(child.pid);
+    }, o.timeoutS * 1000);
     let buf = "";
     const take = (chunk: Buffer) => {
       buf += chunk.toString();
@@ -512,7 +545,7 @@ export async function storeAtlas(
  */
 export async function capturePlatform(o: {
   recipe: AtlasRecipe; platform: string; checkout: string; root: string; version: string;
-  device: string; work: string; log: (line: string) => void; onTick?: () => void;
+  device: string; work: string; log: (line: string) => void; onTick?: () => void; onStart?: (pid: number) => void;
   vars?: Record<string, string>;
 }): Promise<{ exit: number; index: AtlasIndex | null; entries: AtlasEntry[]; leftOut: string[]; captureS: number; dir: string }> {
   const pr = o.recipe.platforms[o.platform];
@@ -524,7 +557,7 @@ export async function capturePlatform(o: {
   const argv = pr.command.map((a) => a.replace(/\{(\w+)\}/g, (m, n: string) => (vars as Record<string, string>)[n] ?? m));
   const t0 = Date.now();
   o.log(`atlas: ${o.recipe.app} ${o.version} ${o.platform} on ${o.device}: ${argv.join(" ")}`);
-  const exit = await runLogged(argv, { cwd: o.checkout, env, timeoutS: pr.timeout_s ?? 3600, log: o.log, onTick: o.onTick });
+  const exit = await runLogged(argv, { cwd: o.checkout, env, timeoutS: pr.timeout_s ?? 3600, log: o.log, onTick: o.onTick, onStart: o.onStart });
   const captureS = Math.round((Date.now() - t0) / 1000);
   const dir = versionDir(o.root, o.recipe.app, o.version);
   const { entries, leftOut } = normalizeShots(shots, dir, o.platform, pr);
