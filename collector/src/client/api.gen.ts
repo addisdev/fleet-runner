@@ -220,7 +220,7 @@ export type Finding = {
   job_id: string;
   last_job_id?: string | null;
   mission_id: string;
-  /** crash, anr, frozen, blank, left_app, a11y, visual, goal, dead_control. */
+  /** crash, anr, frozen, blank, left_app, a11y, visual, goal, dead_control, first_run. */
   check: string;
   severity: "high" | "medium" | "low";
   title: string;

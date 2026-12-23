@@ -256,7 +256,14 @@ export type CheckName =
   | "crash" | "anr" | "frozen" | "blank" | "left_app" | "a11y"
   | "visual" | "goal"
   /** A control the tree calls tappable that changed nothing when tapped, twice. */
-  | "dead_control";
+  | "dead_control"
+  /**
+   * A filmed first run of an app stopped, or its path changed. Not raised by
+   * the explorer: the recorder outside this repository posts it, after two
+   * tries on tonight's build stopped at one step and the last good build still
+   * got through.
+   */
+  | "first_run";
 
 /**
  * Every CheckName, for validation on the collector side: `POST /findings`
@@ -267,8 +274,15 @@ export type CheckName =
  * under one of the old names would still be listed and shown.
  */
 export const CHECK_NAMES: readonly CheckName[] = [
-  "crash", "anr", "frozen", "blank", "left_app", "a11y", "visual", "goal", "dead_control",
+  "crash", "anr", "frozen", "blank", "left_app", "a11y", "visual", "goal", "dead_control", "first_run",
 ];
+
+/**
+ * Checks no verdict ever switches off, however low their precision. A crash and
+ * an ANR carry the platform's own log; a first run is a script that compared
+ * two builds, and there is nothing in a night of exploring to switch off.
+ */
+export const NEVER_SWITCHED_OFF: readonly string[] = ["crash", "anr", "first_run"];
 
 /**
  * A finding, as the executor posts it to the collector's `POST /findings`.

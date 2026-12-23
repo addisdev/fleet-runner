@@ -16,6 +16,10 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Findings take a new check, `first_run`.** A nightly film of an app's first minutes can report that it stopped. The brain never switches this check off, never files a GitHub issue for it and leaves it out of the morning digest, because the Release agent handles it.
+
 ### Changed
 
 - **Dozehound's TV runs look for `com.taylab.sleepymeadow.debug`.** The Android app's id changed

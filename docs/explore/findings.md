@@ -53,8 +53,9 @@ should not decide its class's fate on its own.
 Once **ten** are judged, a class under **30%** is switched off at the start of
 the next night for that app. A visual class (say `low_contrast`) is switched off
 on its own; the judge is told not to report it and the rest keep running. Any
-other check is switched off whole. **Crashes and ANRs are never switched off**:
-their evidence is the platform's own log, not a judgement.
+other check is switched off whole. **Crashes, ANRs and first runs are never
+switched off**: a crash's evidence is the platform's own log, and a
+[first run](#first-runs) is a script's comparison of two builds.
 
 ## Regression tests
 
@@ -108,6 +109,25 @@ fake Maestro, not by a phone. GitHub issues are only ever created, never read
 back, so an issue being closed does not mark a finding fixed; the verdict is
 the only trigger.
 
+## First runs
+
+`first_run` is the one check the explorer does not raise. A recorder outside
+this repository films a new person's first minutes in an app every night, and
+posts a finding when the film stops: tonight's build stopped at the same step
+twice, and the last good build still got through. It is a normal finding on the
+page, and three things about it differ:
+
+- **It is never switched off** by the precision rule.
+- **Fleet Runner never files a GitHub issue for it**, dry run included. The
+  Release agent reads the finding, opens the one issue and runs the fix.
+- **The morning digest leaves it out**, for the same reason.
+
+It is not a crash-class check, so it holds no build. A stop on a later night
+must carry the same `fingerprint`, which raises the count instead of adding a
+finding: `first_run:<app>:<platform>:<film>:<step>:<stopped|path_changed>`.
+There is no replay file, so `replay` says how often it stopped tonight:
+`{"kind": "none", "sha256": null, "attempts": 2, "reproduced": 2}`.
+
 ## The morning digest
 
 Set on the collector:
@@ -122,7 +142,7 @@ Once a day at that time, a plain-text digest of findings first seen (or seen
 again) in the window, grouped by app with the top titles and a link, goes
 through the same sender as alerts. Nothing is sent on a day with nothing new,
 and a restart does not send twice. Findings judged not a bug, agent's mistake
-or duplicate are left out. `FLEET_DASH_URL` sets the address used in its links.
+or duplicate are left out, and so are [first runs](#first-runs). `FLEET_DASH_URL` sets the address used in its links.
 
 Below the findings, one line says how the jobs that finished in the same window
 ended — done, failed, and skipped on a count of its own — and names up to three
@@ -143,7 +163,7 @@ Fleet Runner stays disconnected from the app repositories until that is decided
 otherwise, so this defaults to a **dry run**, exactly like commit statuses.
 
 An issue is composed when a finding is first stored and either reproduced on
-every replay or is a crash. It gets a title, a Markdown body (steps, check,
+every replay or is a crash (never for a [first run](#first-runs)). It gets a title, a Markdown body (steps, check,
 build, device, replay status, links; model-written text inside code fences, so
 no @mention in it pings anyone) and the label `night-qa`. It is capped at five
 new issues per app per 24 hours, dry runs included.
@@ -202,7 +222,7 @@ scope ([Authentication](../deploy/auth.md)). The body is an
 | `422` | A replay that reproduced 0 times, or `replay: null` on anything but a crash |
 
 `check` is one of `crash anr frozen blank left_app a11y visual goal
-dead_control`. `subclass` is the visual judge's class. Earlier releases also
+dead_control first_run`. `subclass` is the visual judge's class. Earlier releases also
 listed `regression`, `agent_stuck` and `leash`, which nothing raised; they are
 refused now. A refused action is on the mission's steps (`refused`), not a
 finding.

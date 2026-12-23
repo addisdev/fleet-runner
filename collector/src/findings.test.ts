@@ -35,6 +35,7 @@ import {
   validateFinding,
   type IssueOptions,
 } from "./findings.js";
+import { switchedOff } from "./workloads/explore/index.js";
 import type { ExploreFinding } from "./workloads/explore/types.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
@@ -245,6 +246,40 @@ export async function runFindingsChecks(check: Check) {
     check("precision: the disabled list is what the workload reads",
       p.disabled.length === 1 && p.disabled[0].check === "visual" && p.disabled[0].app === "plants");
     check("precision: filtering by app", precision({ app: "nobody" }).classes.length === 0);
+  });
+
+  // --- first runs: a filmed first run that stopped, posted by a recorder outside this repository ---
+  await inTempDb(() => {
+    const film = (over: Partial<ExploreFinding> = {}) => sample({
+      fingerprint: "first_run:plants:ios:without-account:first_plant:stopped", platform: "ios", check: "first_run",
+      severity: "high", title: "First run stops at Save your first plant", build: "develop-1a2b3c4",
+      job_id: "first-run-1", mission_id: "first-run-without-account", screen: "first_plant", screen_name: "Save your first plant",
+      replay: { kind: "none", sha256: null, attempts: 2, reproduced: 2 }, artifacts: {}, ...over,
+    });
+    const posted = validateFinding(film());
+    check("first run: a posted first_run is accepted", posted.ok, JSON.stringify(posted));
+
+    const first = storeFinding(film(), { ...DRY, armed: true, token: "t" });
+    check("first run: no GitHub issue is composed, even when filing is armed", first.issue === null && first.finding.issue === null);
+    const again = storeFinding(film({ build: "develop-5d6e7f8", job_id: "first-run-2" }), DRY);
+    check("first run: the same stop on a later night is the same finding",
+      !again.isNew && again.finding.id === first.finding.id && again.finding.seen_count === 2 && again.finding.builds_seen.length === 2);
+
+    const digest = buildDigest(24, "http://fleet.test:8788");
+    check("first run: the morning digest leaves it out", digest.total === 0 && !digest.text.includes("First run"), digest.text);
+
+    for (let i = 0; i < 10; i++) {
+      const r = storeFinding(film({ fingerprint: `first-${i}` }), DRY);
+      setVerdict(r.finding.id, "not_a_bug", null, null);
+      const c = storeFinding(sample({ fingerprint: `noise-${i}`, check: "goal" }), DRY);
+      setVerdict(c.finding.id, "not_a_bug", null, null);
+    }
+    const p = precision({ min: 10 });
+    const row = p.classes.find((c) => c.check === "first_run")!;
+    check("first run: ten wrong ones never switch it off", row.precision === 0 && row.judged === 10 && !row.disabled);
+    check("first run: another check with the same record is switched off", p.disabled.length === 1 && p.disabled[0].check === "goal");
+    check("first run: the explorer ignores it if an older brain says so",
+      switchedOff({ disabled: [{ check: "first_run" }, { check: "goal" }] }).checks.join() === "goal");
   });
 
   // --- digest ---
