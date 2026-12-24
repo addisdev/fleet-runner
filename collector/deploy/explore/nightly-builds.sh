@@ -11,7 +11,9 @@
 # Dozehound is one repo (addisdev/dozehound) since 2026-10-24: its tvOS and
 # Fire TV apps build from tvos/ and firetv/ of one checkout,
 # ~/explore/builds/dozehound, and the sha is the last commit that touched that
-# folder, so a backend-only commit does not rebuild tvOS. The app names, which
+# folder or, for tvOS, anything outside it that its project.yml names (the shared
+# code in apple/, the sounds, the demo seed), so a backend-only commit does not
+# rebuild tvOS and a shared-code one does. The app names, which
 # the brain keys builds by, stay dozehound-tvos and dozehound-firetv; the Xcode
 # project, scheme and app inside have been SleepyMeadow since 2026-12-23. The old
 # per-app clones of the archived repos are no longer read. First time:
@@ -120,6 +122,17 @@ xcode_build() {
   rm -f "$zip" && ditto -c -k --keepParent "$app" "$zip"
 }
 
+# What an app in <folder> of <repo> is built from: the folder, and every ../path
+# its project.yml names. Read from there rather than listed here, so a renamed or
+# added path is followed. Until 2026-12-24 only the folder counted, and a commit
+# to the shared Apple code alone had the last build published again as tonight's.
+# A path named only for the tests or in a comment costs a rebuild, nothing more.
+sources() {
+  echo "$2"
+  [ -f "$1/$2/project.yml" ] || return 0
+  grep -oE '\.\./[A-Za-z0-9_./-]+' "$1/$2/project.yml" | sed -E -e 's#^\.\./##' -e 's#[./]+$##' | grep -vE '^(\.\.|$)' | sort -u
+}
+
 failed=0
 synced=" "   # checkouts already reset to origin/develop in this run
 for name in "${apps[@]}"; do
@@ -149,8 +162,11 @@ for name in "${apps[@]}"; do
   if [ "$folder" = . ]; then
     sha=$(git -C "$repo" rev-parse --short=10 HEAD)
   else
-    sha=$(git -C "$repo" rev-list -1 --abbrev-commit --abbrev=10 HEAD -- "$folder")
+    paths=()
+    while IFS= read -r p; do paths+=("$p"); done < <(sources "$repo" "$folder")
+    sha=$(git -C "$repo" rev-list -1 --abbrev-commit --abbrev=10 HEAD -- "${paths[@]}")
   fi
+  [ -n "$sha" ] || { log "$name: git named no commit to build"; failed=1; continue; }
   build="develop-$sha"
   blog="$BUILDS/$name.build.log"
   case "$name" in
