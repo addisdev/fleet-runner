@@ -24,12 +24,13 @@ a CI job fails when they disagree.
 ### Changed
 
 - **Dozehound's TV runs look for `com.taylab.sleepymeadow.debug`.** The Android app's id changed
-  (addisdev/dozehound#359). Apple's bundle id did not. Re-seed the schedules once a nightly build with the new
-  id is on the collector.
+  (addisdev/dozehound#359). Re-seed the schedules once a nightly build with the new id is on the collector.
+- **The tvOS explore jobs look for `com.taylab.sleepymeadow`.** Apple's bundle id changed too (addisdev/dozehound#363), and the Meadow tile is now called Trails.
 - **collector**: the example GreenFolio smoke flow matches the app's signed-out screens again. It passes on a build that opens on the welcome and on one that opens straight on the sign-in form.
 
 ### Fixed
 
+- **The nightly builds survive a renamed Xcode project.** `nightly-builds.sh` opened the first `.xcodeproj` in the app's folder and uploaded the first `.app` it found. After Dozehound's project became `SleepyMeadow`, the one left from the night before won and the build failed. It now asks for both by name and removes last night's generated project and app first.
 - **collector**: an atlas walk that reaches its time limit is stopped with everything it started. Only its script was, and the build or test inside it ran on.
 - **collector**: a host's temp folder no longer fills up. Every `devicectl` query left a folder behind, and every `install`, `ui-test` and `explore` job left its copy of the build (one host had 20,000 folders and 8 GB after nine days). Explore keeps its screenshots and trajectories, as before.
 - **collector**: explore's accessibility check judges only what the app under test drew. The unlabelled switches on Android's Health Connect permission screen were filed as the app's.

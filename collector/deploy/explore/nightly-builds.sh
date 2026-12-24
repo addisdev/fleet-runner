@@ -12,7 +12,8 @@
 # Fire TV apps build from tvos/ and firetv/ of one checkout,
 # ~/explore/builds/dozehound, and the sha is the last commit that touched that
 # folder, so a backend-only commit does not rebuild tvOS. The app names, which
-# the brain keys builds by, stay dozehound-tvos and dozehound-firetv. The old
+# the brain keys builds by, stay dozehound-tvos and dozehound-firetv; the Xcode
+# project, scheme and app inside have been SleepyMeadow since 2026-12-23. The old
 # per-app clones of the archived repos are no longer read. First time:
 #
 #   git clone https://github.com/addisdev/dozehound.git ~/explore/builds/dozehound
@@ -35,6 +36,7 @@ BUILDS="${EXPLORE_BUILDS:-$HOME/explore/builds}"
 STATE="$BUILDS/.uploaded"
 export PATH="/opt/homebrew/bin:$PATH"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+XCODEGEN="${XCODEGEN:-xcodegen}"   # the tests put a fake one here
 
 tunnel=""
 apps=()
@@ -84,24 +86,37 @@ upload() {
 # refuses to start otherwise; plain http is allowed to loopback), and no
 # request from an explored build can reach a production backend. Collector
 # keys stay empty, so no telemetry leaves either.
-# xcode_build <dir> <scheme> <sdk> <destination> <out zip> <build log>
+#
+# <name> is the project, the scheme and the app: <name>.xcodeproj, <name>.app.
+# This checkout outlives a rename, so what an earlier night generated is still
+# in it: on 2026-12-23 Dozehound.xcodeproj sorted before SleepyMeadow.xcodeproj
+# and failed the build, and the old Dozehound.app would have gone up as
+# tonight's. So both are asked for by name, and generated projects and the last
+# <name>.app are removed first. Only a project git ignores is removed; a
+# committed one is source.
+# xcode_build <dir> <name> <sdk> <destination> <out zip> <build log>
 xcode_build() {
-  local dir="$1" scheme="$2" sdk="$3" dest="$4" zip="$5" blog="$6" derived="$1/.derived" t
+  local dir="$1" name="$2" sdk="$3" dest="$4" zip="$5" blog="$6" derived="$1/.derived" t
+  local products="$derived/Build/Products/Debug-$sdk" app
   for t in "$dir"/*/Config/Secrets.xcconfig.template; do
     [ -f "$t" ] || continue
     sed -E -e 's#^(SUPABASE_URL *=).*#\1 http:/$()/127.0.0.1:9#' \
       -e 's#^(SUPABASE_ANON_KEY *=).*#\1 explore-offline#' \
       -e 's#^(COLLECTOR_KEY[A-Z_]* *=).*#\1#' "$t" >"${t%.template}"
   done
-  ( cd "$dir" && xcodegen generate --quiet ) || return 1
+  for t in "$dir"/*.xcodeproj; do
+    [ -d "$t" ] && git -C "$dir" check-ignore -q "$t" && rm -rf "$t"
+  done
+  rm -rf "$products/$name.app"
+  ( cd "$dir" && "$XCODEGEN" generate --quiet ) || return 1
+  [ -d "$dir/$name.xcodeproj" ] || { log "no $name.xcodeproj in $dir after xcodegen; was the project renamed?"; return 1; }
   # A destination, not -sdk: -sdk would build an embedded watch app against
   # the phone's SDK too, and it fails on WatchKit.
-  xcodebuild -project "$dir/$(cd "$dir" && ls -d *.xcodeproj | head -1)" -scheme "$scheme" \
+  xcodebuild -project "$dir/$name.xcodeproj" -scheme "$name" \
     -destination "$dest" -configuration Debug -derivedDataPath "$derived" \
     CODE_SIGNING_ALLOWED=NO build >"$blog" 2>&1 || { tail -30 "$blog"; return 1; }
-  local app
-  app=$(ls -d "$derived/Build/Products/Debug-$sdk/"*.app | grep -v -i -e watch -e widget -e topshelf | head -1)
-  [ -d "$app" ] || return 1
+  app="$products/$name.app"
+  [ -d "$app" ] || { log "the build made no $name.app in $products"; return 1; }
   rm -f "$zip" && ditto -c -k --keepParent "$app" "$zip"
 }
 
@@ -160,7 +175,7 @@ for name in "${apps[@]}"; do
     greenfolio-ios)
       xcode_build "$dir" GreenFolio iphonesimulator "generic/platform=iOS Simulator" "$file" "$blog" || { log "$name: build failed"; failed=1; continue; } ;;
     dozehound-tvos)
-      xcode_build "$dir" Dozehound appletvsimulator "generic/platform=tvOS Simulator" "$file" "$blog" || { log "$name: build failed"; failed=1; continue; } ;;
+      xcode_build "$dir" SleepyMeadow appletvsimulator "generic/platform=tvOS Simulator" "$file" "$blog" || { log "$name: build failed"; failed=1; continue; } ;;
   esac
   log "$name: built in $(( $(date +%s) - started )) s"
   upload "$name" "$platform" "$file" "$build" && echo "$build" >"$STATE/$name" || failed=1
