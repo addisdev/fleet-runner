@@ -1,9 +1,9 @@
 {
   "id": "bench-meadow-cancel",
   "app": "dozehound-tvos",
-  "title": "Back out of Meadow",
+  "title": "Back out of Trails",
   "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
-  "goal": "Open the Meadow channel, then cancel the account-linking screen and return to the channels.",
+  "goal": "Open the Trails channel, then cancel the account-linking screen and return to the channels.",
   "success": "the channels are showing again and the linking screen is gone",
   "budget": {
     "steps": 10,
@@ -17,7 +17,7 @@
   ],
   "check": {
     "text": [
-      "Meadow"
+      "Trails"
     ],
     "absent_text": [
       "Link your Dozehound account"

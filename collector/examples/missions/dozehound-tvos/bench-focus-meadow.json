@@ -1,10 +1,10 @@
 {
   "id": "bench-focus-meadow",
   "app": "dozehound-tvos",
-  "title": "Point at Meadow",
+  "title": "Point at Trails",
   "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
-  "goal": "Move the highlight to the Meadow tile without opening it.",
-  "success": "the Meadow tile is highlighted",
+  "goal": "Move the highlight to the Trails tile without opening it.",
+  "success": "the Trails tile is highlighted",
   "budget": {
     "steps": 6,
     "minutes": 6
@@ -16,7 +16,7 @@
     "-uiTestStubCatalog"
   ],
   "check": {
-    "focused_label": "Meadow",
+    "focused_label": "Trails",
     "absent_text": [
       "Link your Dozehound account"
     ]

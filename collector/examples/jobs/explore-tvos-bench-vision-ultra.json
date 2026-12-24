@@ -19,8 +19,8 @@
     "max_attempts": 1
   },
   "params": {
-    "app_id": "com.taylab.dozehound",
-    "app_name": "Dozehound",
+    "app_id": "com.taylab.sleepymeadow",
+    "app_name": "Sleepy Meadow",
     "app_key": "dozehound-tvos",
     "surface": "dpad",
     "bench": true,

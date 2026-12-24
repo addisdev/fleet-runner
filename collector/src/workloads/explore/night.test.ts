@@ -9,7 +9,7 @@
  * reached, to show that a night with nothing to test or no time left posts a
  * skip and exits 0 before it touches either.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import os from "node:os";
@@ -125,6 +125,7 @@ export async function runNightChecks(check: Check) {
   check("a warm-up it cannot read implies nothing", releaseCommand("echo warmed-up >&2; exit 3") === null);
   check("no warm-up, nothing to give back", releaseCommand(undefined) === null);
 
+  await runNightlyBuildsChecks(check);
   await runNightCommandChecks(check);
   runNightDeviceChecks(check);
   await runSweepCommandChecks(check);
@@ -260,6 +261,92 @@ ${r2dry.out}`);
 }
 
 /** explore-night.ts against a fake brain: what it posts, and that it never reaches the device. */
+/**
+ * `nightly-builds.sh dozehound-tvos` with a real checkout and fake Xcode tools,
+ * in a checkout that still holds what it generated under the app's old name:
+ * the 2026-12-23 failure.
+ */
+async function runNightlyBuildsChecks(check: Check) {
+  if (process.platform === "win32") return; // a bash script for ultra
+  const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../deploy/explore/nightly-builds.sh");
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fleet-nightly-builds-"));
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
+  const tool = (name: string, text: string) => { const f = path.join(dir, "bin", name); writeFileSync(f, `#!/bin/bash\n${text}`); chmodSync(f, 0o755); return f; };
+
+  // The product's repo, and ultra's checkout of it.
+  const origin = path.join(dir, "origin");
+  mkdirSync(path.join(origin, "tvos", "Kept.xcodeproj"), { recursive: true });
+  writeFileSync(path.join(origin, "tvos", ".gitignore"), "*.xcodeproj/\n.derived/\n");
+  writeFileSync(path.join(origin, "tvos", "project.yml"), "name: SleepyMeadow\n");
+  writeFileSync(path.join(origin, "tvos", "Kept.xcodeproj", "project.pbxproj"), "committed\n");
+  execFileSync("git", ["init", "-q", "-b", "develop", origin], { stdio: "pipe" });
+  git(origin, "add", "-f", ".");
+  git(origin, "commit", "-q", "-m", "one");
+  const builds = path.join(dir, "builds");
+  mkdirSync(builds);
+  execFileSync("git", ["clone", "-q", origin, path.join(builds, "dozehound")], { stdio: "pipe" });
+  const tvos = path.join(builds, "dozehound", "tvos");
+  const products = path.join(tvos, ".derived", "Build", "Products", "Debug-appletvsimulator");
+  mkdirSync(path.join(tvos, "Dozehound.xcodeproj"));
+  mkdirSync(path.join(products, "Dozehound.app"), { recursive: true });
+  mkdirSync(path.join(products, "SleepyMeadow.app"));
+  writeFileSync(path.join(products, "SleepyMeadow.app", "from"), "last night\n");
+
+  mkdirSync(path.join(dir, "bin"));
+  const calls = path.join(dir, "calls");
+  const xcodegen = tool("fake-xcodegen", `mkdir -p "\${FAKE_PROJECT:-SleepyMeadow}.xcodeproj"\n`);
+  tool("xcodebuild", `echo "$*" >> "${calls}"\n[ -n "$FAKE_NO_APP" ] && exit 0\nmkdir -p "${products}/SleepyMeadow.app"\necho tonight > "${products}/SleepyMeadow.app/from"\n`);
+  // ditto -c -k --keepParent <app> <zip>: the "zip" says which app, and from when.
+  tool("ditto", `echo "$(basename "$4") $(cat "$4/from")" > "$5"\n`);
+
+  const uploads: { app: string; body: string }[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      if (req.method === "POST" && req.url === "/artifacts") uploads.push({ app: String(req.headers["x-artifact-app"]), body: body.trim() });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end('{"ok":true}');
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  const build = (env: NodeJS.ProcessEnv = {}) => new Promise<{ code: number; out: string }>((resolve) => {
+    // The script puts Homebrew first on PATH, so xcodegen is handed over by name.
+    const p = spawn("bash", [script, "dozehound-tvos"], {
+      env: { ...process.env, PATH: `${path.join(dir, "bin")}:${process.env.PATH}`, XCODEGEN: xcodegen, EXPLORE_BUILDS: builds, FLEET_URL: `http://127.0.0.1:${port}`, FAKE_PROJECT: "", FAKE_NO_APP: "", ...env },
+    });
+    let out = "";
+    p.stdout.on("data", (c) => (out += c));
+    p.stderr.on("data", (c) => (out += c));
+    const kill = setTimeout(() => p.kill("SIGKILL"), 60_000);
+    p.on("exit", (code) => { clearTimeout(kill); resolve({ code: code ?? -1, out }); });
+  });
+  const commit = () => { writeFileSync(path.join(origin, "tvos", "project.yml"), `# ${Math.random()}\n`); git(origin, "commit", "-q", "-am", "next"); };
+
+  try {
+    const r1 = await build();
+    const call = existsSync(calls) ? readFileSync(calls, "utf8") : "";
+    check("builds: a project left from before a rename does not win", r1.code === 0 && call.includes("tvos/SleepyMeadow.xcodeproj -scheme SleepyMeadow "), r1.out + call);
+    check("builds: and is gone, while a committed project stays",
+      !existsSync(path.join(tvos, "Dozehound.xcodeproj")) && existsSync(path.join(tvos, "Kept.xcodeproj", "project.pbxproj")));
+    check("builds: an app left from before a rename is not uploaded as tonight's",
+      uploads.length === 1 && uploads[0].app === "dozehound-tvos" && uploads[0].body === "SleepyMeadow.app tonight", JSON.stringify(uploads));
+
+    commit();
+    const r2 = await build({ FAKE_NO_APP: "1" });
+    check("builds: a build that makes no app fails, and last night's app is not uploaded",
+      r2.code === 1 && /made no SleepyMeadow\.app/.test(r2.out) && uploads.length === 1, r2.out);
+
+    const before = readFileSync(calls, "utf8");
+    const r3 = await build({ FAKE_PROJECT: "NextName" });
+    check("builds: the next rename fails by name, before xcodebuild runs",
+      r3.code === 1 && /no SleepyMeadow\.xcodeproj in .*renamed/.test(r3.out) && readFileSync(calls, "utf8") === before && uploads.length === 1, r3.out);
+  } finally {
+    server.close();
+  }
+}
+
 async function runNightCommandChecks(check: Check) {
   const posts: { url: string; body: Record<string, any> }[] = [];
   let published = "2026-01-01T00:00:00Z";
