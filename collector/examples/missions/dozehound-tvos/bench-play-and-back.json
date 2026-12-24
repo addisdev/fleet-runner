@@ -1,12 +1,12 @@
 {
-  "id": "bench-meadow-link",
+  "id": "bench-play-and-back",
   "app": "dozehound-tvos",
-  "title": "See how to unlock Trails",
+  "title": "Play, then back to Home",
   "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
-  "goal": "Open the Trails channel and stop on the screen that explains how to link an account.",
-  "success": "the screen asks to link a Dozehound account and shows a code",
+  "goal": "Start the Play channel, then open Home again.",
+  "success": "Home is showing and says Play is on now",
   "budget": {
-    "steps": 8,
+    "steps": 10,
     "minutes": 6
   },
   "surfaces": [
@@ -17,10 +17,11 @@
   ],
   "check": {
     "text": [
-      "Link your Dozehound account"
+      "Play, on now"
     ]
   },
   "screens": [
-    "link"
+    "player",
+    "home"
   ]
 }

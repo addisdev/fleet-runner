@@ -25,6 +25,7 @@ a CI job fails when they disagree.
 
 - **Dozehound's TV runs look for `com.taylab.sleepymeadow.debug`.** The Android app's id changed
   (addisdev/dozehound#359). Re-seed the schedules once a nightly build with the new id is on the collector.
+- **The tvOS bench cards match today's Sleepy Meadow.** Five cards asked for things the app no longer has (Naptime, All channels, the account-linking screen on Trails). Five new ones replace them, under new ids: `bench-focus-play`, `bench-focus-field-day`, `bench-play-fireplace`, `bench-play-and-back` and `bench-connect-code`. The checks of `bench-focus-meadow`, `bench-pause` and `bench-pause-resume` are stricter or updated, so do not compare tvOS bench totals across this change. `explore-tv-check.ts --tvos` replays every card's known keys on a simulator.
 - **The tvOS explore jobs look for `com.taylab.sleepymeadow`.** Apple's bundle id changed too (addisdev/dozehound#363), and the Meadow tile is now called Trails.
 - **collector**: the example GreenFolio smoke flow matches the app's signed-out screens again. It passes on a build that opens on the welcome and on one that opens straight on the sign-in form.
 

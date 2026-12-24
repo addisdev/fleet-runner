@@ -18,6 +18,9 @@
   "check": {
     "text": [
       "Paused"
+    ],
+    "absent_text": [
+      "Settings"
     ]
   },
   "screens": [

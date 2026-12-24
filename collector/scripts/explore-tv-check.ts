@@ -5,6 +5,8 @@
 //       --console-port 61424 --agent-port 61425            (a fakeroku you started yourself)
 //   npx tsx scripts/explore-tv-check.ts --android emulator-5554 --app com.taylab.sleepymeadow.debug \
 //       [--apk path/to/app-debug.apk]
+//   npx tsx scripts/explore-tv-check.ts --tvos <booted simulator's UDID> --app-file path/to/SleepyMeadow.app
+//       (always the missions; the build is the nightly's, deploy/explore/nightly-builds.sh)
 //   ... --missions      also run each mission's known answer and check its `check` block
 //   ... --out DIR       where screenshots go (default: a temp dir, printed)
 //
@@ -25,7 +27,9 @@
 //      Fire TV support uses;
 //   5. with --missions: each mission under examples/missions/<app>/ that has a
 //      `check` is played with its known key sequence from a fresh start, and
-//      the check is evaluated on the final observation.
+//      the check is evaluated on the final observation. On tvOS that is the
+//      bench's own benchCheck, and each check must also fail on the screen the
+//      app opens on, or a model that does nothing would pass the card.
 //
 // A Roku password: --fake-roku uses the fake's ("rokudev"). For a real Roku
 // it is read from the Keychain item the fleet uses (fleet-roku-dev), never
@@ -36,7 +40,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AndroidActuator, focusedText } from "../src/workloads/explore/actuators/android.js";
+import { AppleActuator } from "../src/workloads/explore/actuators/apple.js";
 import { RokuActuator, tvloopCheckout } from "../src/workloads/explore/actuators/roku.js";
+import { benchCheck } from "../src/workloads/explore/loop.js";
 import { runTvloopFlow, tvloopFlow, tvloopFlowFile } from "../src/workloads/explore/replay-tvloop.js";
 import type { Action, Actuator, Key, Mission, Observation } from "../src/workloads/explore/types.js";
 import { CLI, deviceToml, TV_ALIAS, type TvloopDevice } from "../src/workloads/tvloop/index.js";
@@ -147,6 +153,18 @@ const ANSWERS: Record<string, Record<string, Key[]>> = {
     "bench-pause": ["play_pause"],
     "bench-meadow-then-leaving-home": ["down", "right", "select", "down", "select"],
     "bench-pause-then-leaving-home": ["play_pause", "down", "down", "select"],
+  },
+  "dozehound-tvos": {
+    "bench-focus-meadow": ["down", "right"],
+    "bench-focus-play": ["down", "right", "right"],
+    "bench-focus-field-day": ["down", "down", "right", "right"],
+    "bench-play-fireplace": ["right", "select"],
+    "bench-play-and-back": ["down", "right", "right", "select", "select"],
+    "bench-leaving-home": ["down", "select"],
+    "bench-leaving-home-pause": ["down", "select", "play_pause"],
+    "bench-connect-code": ["up", "select", "down", "down", "select"],
+    "bench-pause": ["down", "right", "select", "play_pause"],
+    "bench-pause-resume": ["down", "right", "select", "play_pause", "play_pause"],
   },
 };
 
@@ -363,13 +381,52 @@ async function androidCheck() {
 }
 
 // ---------------------------------------------------------------------------
+// (c) tvOS simulator, through FleetDriver: the bench cards' known answers
+// ---------------------------------------------------------------------------
 
-if (!flag("fake-roku") && !arg("roku") && !arg("android")) {
-  console.error("say what to drive: --fake-roku, --roku <host> [ports], and/or --android <serial> --app <id>");
+async function tvosCheck() {
+  const udid = arg("tvos")!;
+  const file = arg("app-file");
+  if (!file) throw new Error("--tvos needs --app-file <the simulator .app or its zip>");
+  const appId = arg("app") ?? "com.taylab.sleepymeadow";
+  console.log(`\n== tvOS simulator ${udid}, app ${appId}`);
+  const target = { id: udid, platform: "tvos", kind: "simulator" as const, driver: "simctl" };
+  const a = new AppleActuator(target, (m) => console.log(`           log   ${m}`));
+  try {
+    for (const m of loadMissions("dozehound-tvos").filter((m) => m.check)) {
+      const keys = ANSWERS["dozehound-tvos"][m.id];
+      if (!keys) {
+        check(`${m.id}: has a known answer`, false, "add one to ANSWERS");
+        continue;
+      }
+      // The lab flag rides every real run too (labLaunchArgs).
+      await a.reset(appId, { file, launchArgs: ["-TaylabLab", "YES", ...(m.launch_args ?? [])] });
+      await sleep(3000);
+      const first = benchCheck(m.check, (await a.observe()).nodes, "");
+      check(`${m.id}: not met on the opening screen`, !first.passed, first.detail);
+      for (const k of keys) {
+        await a.act({ kind: "key", key: k });
+        await sleep(900);
+      }
+      const o = await a.observe();
+      const r = benchCheck(m.check, o.nodes, "");
+      check(`${m.id}: ${keys.join(" ")}`, r.passed, r.passed ? String(o.focus) : r.detail);
+      shot(m.id, o);
+    }
+  } finally {
+    await a.close();
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+if (!flag("fake-roku") && !arg("roku") && !arg("android") && !arg("tvos")) {
+  console.error("say what to drive: --fake-roku, --roku <host> [ports], --android <serial> --app <id>, and/or --tvos <udid> --app-file <app>");
   process.exit(2);
 }
 console.log(`screenshots in ${OUT}; load average ${os.loadavg().map((x) => x.toFixed(0)).join(" ")} on ${os.cpus().length} cores`);
 if (flag("fake-roku") || arg("roku")) await rokuCheck();
 if (arg("android")) await androidCheck();
+if (arg("tvos")) await tvosCheck();
 console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
 process.exit(failures ? 1 : 0);
