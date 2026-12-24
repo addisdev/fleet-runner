@@ -222,6 +222,10 @@ if (!(await run(process.execPath, [TSX, "scripts/gen-api.ts", "--check"]))) fail
 step("auth: scopes, ownership, delegation, revocation (tokens mode)");
 if (!(await run(process.execPath, [TSX, "scripts/check-auth.ts"]))) failed = true;
 
+// The host executor as a program, against a stand-in that drops its results.
+step("the executor outlives a collector that is away when a job ends");
+if (!(await run(process.execPath, [TSX, "scripts/check-executor-post.ts"]))) failed = true;
+
 // --- 5. the collector starts and stops on demand -------------------------
 // Before the smoke run, because if the collector cannot be started from code
 // the smoke run's failure would be a much more confusing way to learn it.
