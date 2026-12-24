@@ -313,7 +313,7 @@ const SCHEDULES: Record<string, Schedule> = {
       "lease": { "ttl_s": 900, "max_attempts": 1 },
       "params": {
         "app_id": "com.taylab.sleepymeadow.debug",
-        "app_name": "Dozehound",
+        "app_name": "Sleepy Meadow",
         "app_key": "dozehound-tv",
         "surface": "dpad",
         "minutes": 40
