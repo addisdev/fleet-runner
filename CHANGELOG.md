@@ -18,6 +18,7 @@ a CI job fails when they disagree.
 
 ### Added
 
+- **Findings take a new check, `first_run`.** A nightly film of an app's first minutes can report that it stopped. The brain never switches this check off, never files a GitHub issue for it and leaves it out of the morning digest, because the Release agent handles it. ([#171](https://github.com/addisdev/fleet-runner/pull/171))
 - **The Screen Atlas runs itself, once per build.** `collector/scripts/atlas-night.ts`, for a host's night queue, photographs an app's screens when there is a build it has not seen, and ends in seconds when there is not. It can also photograph a TV app from a build that already exists, with no walk. The apps are in `collector/deploy/atlas/apps.json`; [the page](docs/workloads/host.md#once-per-build-on-its-own) has the folder and file format.
 
 ### Changed

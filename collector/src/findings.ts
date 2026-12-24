@@ -56,7 +56,7 @@ import {
   GITHUB_ISSUES_ARMED,
   GITHUB_TOKEN,
 } from "./config.js";
-import { CHECK_NAMES, type CheckName, type ExploreFinding, type Verdict } from "./workloads/explore/types.js";
+import { CHECK_NAMES, NEVER_SWITCHED_OFF, type CheckName, type ExploreFinding, type Verdict } from "./workloads/explore/types.js";
 
 // ---------------------------------------------------------------------------
 // The rules, as numbers
@@ -480,9 +480,12 @@ export const storeFinding = db.transaction((f: ExploreFinding, opts: IssueOption
  * Whether a finding is solid enough to become an issue: every replay
  * reproduced it, or it is a crash. A flaky finding stays on the dashboard,
  * where a person can look at it, and out of the repository, where it would
- * read as a claim.
+ * read as a claim. A first run is never filed from here: the Release agent
+ * reads it, opens the one issue and runs the fix, and a second issue from
+ * Fleet Runner would start the same work twice.
  */
 export function issueWorthy(f: { check: CheckName; replay: Replay }): boolean {
+  if (f.check === "first_run") return false;
   if (f.check === "crash") return true;
   return !!f.replay && f.replay.attempts >= 1 && f.replay.reproduced === f.replay.attempts;
 }
@@ -1208,7 +1211,8 @@ export function precision(opts: { app?: string; min?: number } = {}) {
   const classes = [...byKey.values()].map((c) => {
     const judged = c.real + c.not_a_bug + c.agent_mistake;
     const p = judged > 0 ? c.real / judged : null;
-    return { ...c, judged, precision: p, disabled: p !== null && p < PRECISION_FLOOR && judged >= min };
+    const disabled = p !== null && p < PRECISION_FLOOR && judged >= min && !NEVER_SWITCHED_OFF.includes(c.check);
+    return { ...c, judged, precision: p, disabled };
   });
   return {
     floor: PRECISION_FLOOR,
@@ -1295,13 +1299,16 @@ const DIGEST_MAX_CHARS = 3_500;
  * duplicate are left out: the digest is a list of things to look at, and those
  * have been looked at. Real ones stay in, because "the crash you confirmed
  * yesterday happened again on tonight's build" is news.
+ *
+ * First runs are left out too: a stopped one is Release's to show and fix, and
+ * it never sends a morning message of its own.
  */
 export function buildDigest(hours: number, dashUrl: string = DASH_URL, now = new Date()): Digest {
   const since = new Date(now.getTime() - hours * 3600_000);
   const rows = db
     .prepare(
       `SELECT * FROM findings
-       WHERE last_seen >= ? AND (verdict IS NULL OR verdict = 'real')
+       WHERE last_seen >= ? AND (verdict IS NULL OR verdict = 'real') AND check_name != 'first_run'
        ORDER BY app,
                 CASE severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
                 seen_count DESC, id`,

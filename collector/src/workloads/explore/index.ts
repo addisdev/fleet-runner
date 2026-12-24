@@ -44,7 +44,7 @@ import { tvloopFlow, tvloopFlowFile } from "./replay-tvloop.js";
 import { shortNightNote } from "./night.js";
 import { stepsInWords, trajectorySheet } from "./report.js";
 import { ScreenMap } from "./screenmap.js";
-import type { Actuator, CheckName, ExploreFinding, Mission } from "./types.js";
+import { NEVER_SWITCHED_OFF, type Actuator, type CheckName, type ExploreFinding, type Mission } from "./types.js";
 
 const run = promisify(execFile);
 
@@ -220,13 +220,13 @@ async function postFinding(f: ExploreFinding): Promise<{ id?: number; new?: bool
 /**
  * What the owner's verdicts have switched off for this app (O4: precision under
  * 30% after ten verdicts). A visual row with a subclass switches off that one
- * judge class; any other row switches off its whole check. Crashes and ANRs are
- * never switched off: their evidence is the platform's own log, not a judgement.
+ * judge class; any other row switches off its whole check. NEVER_SWITCHED_OFF
+ * (crashes, ANRs, first runs) is skipped whatever the brain says.
  */
 export function switchedOff(body: { disabled?: { check: string; subclass?: string | null }[] }): { visual: string[]; checks: string[] } {
   const visual: string[] = [], checks: string[] = [];
   for (const d of body.disabled ?? []) {
-    if (d.check === "crash" || d.check === "anr") continue;
+    if (NEVER_SWITCHED_OFF.includes(d.check)) continue;
     if (d.check === "visual" && d.subclass) visual.push(d.subclass);
     else checks.push(d.check);
   }

@@ -545,7 +545,7 @@ export const TOOLS: Tool[] = [
         app: { type: "string", description: "The explore app key, e.g. greenfolio." },
         state: { type: "string", enum: ["open", "triaged", "all"], description: "Default all." },
         verdict: { type: "string", description: "Comma-separated: real, duplicate, not_a_bug, agent_mistake, fixed." },
-        check: { type: "string", description: "crash, anr, frozen, blank, left_app, a11y, visual, goal, dead_control." },
+        check: { type: "string", description: "crash, anr, frozen, blank, left_app, a11y, visual, goal, dead_control, first_run." },
         since: { type: "string", description: "ISO 8601, or a span back from now: 24h, 7d." },
         limit: { type: "number", description: "Default 30, at most 200." },
       },

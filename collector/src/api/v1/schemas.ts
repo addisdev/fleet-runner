@@ -348,7 +348,7 @@ export const SCHEMAS: Record<string, Schema> = {
       id: int, fingerprint: str, app: { ...str, description: "The explore app key the finding was filed under." },
       build: { ...str, description: "The build it was first seen on." }, platform: str, device_id: str,
       job_id: { ...str, description: "The job that first found it." }, last_job_id: nstr, mission_id: str,
-      check: { type: "string", description: "crash, anr, frozen, blank, left_app, a11y, visual, goal, dead_control." },
+      check: { type: "string", description: "crash, anr, frozen, blank, left_app, a11y, visual, goal, dead_control, first_run." },
       severity: { enum: ["high", "medium", "low"] }, title: str, detail: str, screen: str, screen_name: str,
       steps: { ...strs, description: "What to do to see it, in words, one step per entry." },
       replay: {
