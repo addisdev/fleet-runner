@@ -1,0 +1,30 @@
+{
+  "id": "bench-play-fireplace",
+  "app": "dozehound-tvos",
+  "title": "Play Fireplace",
+  "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
+  "goal": "Start the Fireplace sound playing and leave it on screen.",
+  "success": "the Fireplace picture fills the screen and is not paused",
+  "budget": {
+    "steps": 8,
+    "minutes": 6
+  },
+  "surfaces": [
+    "dpad"
+  ],
+  "launch_args": [
+    "-uiTestStubCatalog"
+  ],
+  "check": {
+    "text": [
+      "Fireplace"
+    ],
+    "absent_text": [
+      "Settings",
+      "Paused"
+    ]
+  },
+  "screens": [
+    "player"
+  ]
+}

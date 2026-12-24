@@ -1,12 +1,12 @@
 {
-  "id": "bench-focus-all-channels",
+  "id": "bench-focus-play",
   "app": "dozehound-tvos",
-  "title": "Point at All channels",
+  "title": "Point at Play",
   "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
-  "goal": "Move the highlight to All channels without opening it.",
-  "success": "All channels is highlighted",
+  "goal": "Move the highlight to the Play tile in the Dog TV row without opening it.",
+  "success": "the Play tile is highlighted",
   "budget": {
-    "steps": 8,
+    "steps": 6,
     "minutes": 6
   },
   "surfaces": [
@@ -16,9 +16,9 @@
     "-uiTestStubCatalog"
   ],
   "check": {
-    "focused_label": "All channels"
+    "focused_label": "Play, Lively"
   },
   "screens": [
-    "channel_bar"
+    "home"
   ]
 }

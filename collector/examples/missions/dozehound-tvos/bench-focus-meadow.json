@@ -16,12 +16,9 @@
     "-uiTestStubCatalog"
   ],
   "check": {
-    "focused_label": "Trails",
-    "absent_text": [
-      "Link your Dozehound account"
-    ]
+    "focused_label": "Trails, on now"
   },
   "screens": [
-    "channel_bar"
+    "home"
   ]
 }

@@ -1,0 +1,27 @@
+{
+  "id": "bench-connect-code",
+  "app": "dozehound-tvos",
+  "title": "Find the code to connect this TV",
+  "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
+  "goal": "In Settings, open Connect this TV and stop on the screen that shows a code.",
+  "success": "the screen shows a code to enter on a phone",
+  "budget": {
+    "steps": 10,
+    "minutes": 6
+  },
+  "surfaces": [
+    "dpad"
+  ],
+  "launch_args": [
+    "-uiTestStubCatalog"
+  ],
+  "check": {
+    "text": [
+      "The code is good for"
+    ]
+  },
+  "screens": [
+    "settings",
+    "link"
+  ]
+}

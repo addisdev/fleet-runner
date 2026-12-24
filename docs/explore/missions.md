@@ -139,6 +139,11 @@ evaluate without a model:
 | `focused_label` | The focused element's label contains it (TV cards) |
 | `screen` | The final screen's name contains it |
 
+On tvOS the tree also holds what is off screen: every tile on Sleepy Meadow's
+Home is in it from the first look, and "Leaving Home, Trails." contains
+"Trails". So check that a card does not already pass on the screen the app
+opens on, and give `focused_label` enough of the label to name one tile.
+
 Bench cards run only in bench mode (`params.bench: true`), unless `missions`
 names them, and exploration cards only outside it. Bench missions run with no judge and file nothing; the number
 that comes out is how many end states the model reached. See
@@ -153,5 +158,5 @@ that comes out is how many end states the model reached. See
 | `greenfolio-ios/` | 2 iOS, offline: the sign-in gate, creating an account with no network |
 | `homelake-android/` | 3 Android, on the HomeLake `.dev` debug build: a stranger who only uses the phone (no hub), then a visitor in the demo household (joined with its standing invite by `flows/homelake-android/join-demo.yaml`), then the same visit looking for clipped text. See [the demo invite](#a-secret-that-lives-in-a-file) |
 | `dozehound-tv/` | Android TV / Fire TV: 3 exploration, 10 bench |
-| `dozehound-tvos/` | tvOS: 1 exploration, 10 bench, end states taken from a hand walk on a tvOS 26.5 simulator |
+| `dozehound-tvos/` | tvOS: 1 exploration, 10 bench, for Sleepy Meadow. Five were replaced on 2026-12-24 after the app changed; end states from a hand walk with `-uiTestStubCatalog`, replayed by [`explore-tv-check.ts --tvos`](measuring.md#tv-checks) |
 | `fakeroku/` | 10 bench, for tvloop's fake Roku |

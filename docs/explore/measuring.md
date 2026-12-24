@@ -159,3 +159,14 @@ ceiling (that last one costs money and waits on a decision).
 `--missions`, plays each TV bench card's known key sequence from a fresh start
 and checks its end state. That proves the cards are passable before a model is
 asked to pass them.
+
+For the tvOS cards, boot a simulator and give it the nightly's build
+(`deploy/explore/nightly-builds.sh`):
+
+```bash
+npx tsx scripts/explore-tv-check.ts --tvos <udid> --app-file SleepyMeadow.app
+```
+
+It uses the bench's own check, and also fails a card whose end state is already
+there when the app opens. Run it when the TV app's Home, player or Settings
+change.
