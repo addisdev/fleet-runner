@@ -31,6 +31,7 @@ a CI job fails when they disagree.
 
 ### Fixed
 
+- **collector**: the host executor outlives a collector that is away when a job ends. It sends the result again for up to five minutes, and one that cannot be delivered no longer ends the process. ([#178](https://github.com/addisdev/fleet-runner/pull/178))
 - **The nightly builds survive a renamed Xcode project.** `nightly-builds.sh` opened the first `.xcodeproj` in the app's folder and uploaded the first `.app` it found. After Dozehound's project became `SleepyMeadow`, the one left from the night before won and the build failed. It now asks for both by name and removes last night's generated project and app first.
 - **The nightly TV build notices shared code.** `nightly-builds.sh` took Sleepy Meadow's build from the last commit to `tvos/`, so a commit to the shared Apple code alone published the old build again as tonight's. It now also counts every path outside the folder that the app's `project.yml` names.
 - **collector**: an atlas walk that reaches its time limit is stopped with everything it started. Only its script was, and the build or test inside it ran on.
