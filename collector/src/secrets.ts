@@ -21,7 +21,7 @@
  *
  * Add one on the executor host with:
  *
- *   security add-generic-password -s fleet-ui-test -a showcase@greenfol.io -w
+ *   security add-generic-password -s fleet-ui-test -a showcase@example.com -w
  *
  * which prompts for the password rather than taking it as an argument.
  */

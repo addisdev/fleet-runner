@@ -376,7 +376,7 @@ function realNightChecks(check: Check) {
   // 383: the message came at step 10 and was gone by the last screenshot.
   const step = (n: number, appeared: string[], did: string[], refused = 0): WalkStep => ({ step: n, screen: "GreenFolio", appeared, did, refused });
   const walk = [
-    step(8, ["Enter your password."], ['Type "example@gmail.com" and press Enter']),
+    step(8, ["Enter your password."], ['Type "example@example.com" and press Enter']),
     step(9, ["Couldn't reach the server. Try again in a moment."], ['Tap "Sign in"']),
     ...Array.from({ length: 9 }, (_, i) => step(13 + i, [], ['Tap "Create an account"'])),
     step(22, [], [], 1),

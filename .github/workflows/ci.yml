@@ -117,6 +117,8 @@ jobs:
         run: node --test scripts/*.test.mjs
       - name: Documented counts match the code
         run: node scripts/check-counts.mjs
+      - name: No person and no real device is named
+        run: node scripts/check-private.mjs
 
   # A release pull request -- a `release/*` branch, or `develop` into `main` --
   # must mention every pull request merged into develop since the last tag.

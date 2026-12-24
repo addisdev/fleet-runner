@@ -405,7 +405,7 @@ export async function runFindingsChecks(check: Check) {
     const FLOW = "appId: com.example.plants\nname: \"Save does nothing\"\n---\n- launchApp:\n    clearState: true\n- tapOn:\n    point: \"50%,90%\"\n";
     const store = new Map<string, string>([[SHA("a"), FLOW]]);
     const read = (sha: string) => store.get(sha) ?? null;
-    const who = { actor: "taylor", source: "test" };
+    const who = { actor: "alex", source: "test" };
 
     const crash = storeFinding(sample({ fingerprint: "r-crash", check: "crash" }), DRY).finding;
     const early = setVerdict(crash.id, "fixed", "too soon", null, { who, readArtifact: read });
@@ -444,7 +444,7 @@ export async function runFindingsChecks(check: Check) {
     const events = detail.history.map((h) => `${h.event}:${h.verdict ?? "-"}`).join(",");
     check("history: every verdict and the regression, in order", events === "verdict:real,verdict:fixed,regressed:-", events);
     check("history: says which build it regressed on and who judged it",
-      /regressed on build 1\.1 \(5\)/.test(detail.history[2].note ?? "") && detail.history[0].actor === "taylor", JSON.stringify(detail.history));
+      /regressed on build 1\.1 \(5\)/.test(detail.history[2].note ?? "") && detail.history[0].actor === "alex", JSON.stringify(detail.history));
     check("detail: the replay flow is inline, and the evidence links to /api/v1",
       detail.replay_flow?.text === FLOW && detail.evidence.some((e) => e.role === "shot" && e.url === `/api/v1/artifacts/${SHA("b")}/content`),
       JSON.stringify(detail.replay_flow));

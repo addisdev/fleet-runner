@@ -102,7 +102,7 @@ export function normaliseIp(raw: string | undefined): string {
 }
 
 export type TailnetPeer = {
-  /** The node's name, e.g. "elsies-macbook.tail1234.ts.net" or its short form. */
+  /** The node's name, e.g. "spare-macbook.tail1234.ts.net" or its short form. */
   node: string;
   /** Who owns it, e.g. "you@github". Reported so a log line is readable. */
   user: string | null;
@@ -126,7 +126,7 @@ export function parseWhois(stdout: string): TailnetPeer | null {
     Node?: { Name?: string; ComputedName?: string };
     UserProfile?: { LoginName?: string; DisplayName?: string };
   };
-  // ComputedName is the short name a person recognises ("elsies-macbook");
+  // ComputedName is the short name a person recognises ("spare-macbook");
   // Name is the fully qualified one. Either identifies the node; the short one
   // is preferred because it is what somebody would type into an allowlist.
   const node = o.Node?.ComputedName ?? o.Node?.Name;
@@ -153,8 +153,8 @@ export function peerAllowed(peer: TailnetPeer, allowlist: string[]): boolean {
   // A fully qualified name matches an entry that is only its first label, AND
   // the reverse. Both directions, because the allowlist is typed by a person
   // who may write either — and shortening only one side is a bug the tests
-  // caught: `elsies-macbook` did not match an entry of
-  // `elsies-macbook.tail1a2b3.ts.net`, so an allowlist written the careful way
+  // caught: `spare-macbook` did not match an entry of
+  // `spare-macbook.tail1a2b3.ts.net`, so an allowlist written the careful way
   // silently refused the node it was written for.
   //
   // The theoretical cost is that two nodes with the same first label on

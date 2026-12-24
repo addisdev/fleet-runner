@@ -146,7 +146,7 @@ export function runDriverChecks(check: Check) {
     "CACHE-CONTROL: max-age=100",
     "LOCATION: http://192.168.50.24:80/description.xml",
     "SERVER: Hue/1.0 UPnP/1.0 IpBridge/1.65.0",
-    "hue-bridgeid: 001788FFFE24F970",
+    "hue-bridgeid: 001788FFFE000001",
     "ST: upnp:rootdevice",
     "USN: uuid:2f402f80-da50-11e1-9b23-00178824f970::upnp:rootdevice",
     "",
