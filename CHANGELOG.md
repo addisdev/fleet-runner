@@ -703,7 +703,7 @@ desktop app, each for the first time.
   unaffected. ([#94](https://github.com/addisdev/fleet-runner/pull/94))
 - **A Roku seen first by address and later by serial was listed twice.** A
   sweep where the box answered SSDP but not device-info left a
-  `roku-ip-192-168-50-20` row offline beside `roku-X01600EMFRJ9`. A
+  `roku-ip-192-168-50-20` row offline beside `roku-X00000000001`. A
   serial-named registration now retires the IP-named row at the same address. ([#94](https://github.com/addisdev/fleet-runner/pull/94))
 - **`fleet service install` on Windows had never started anything.** The
   scheduled task's command kept the backslashes of a `\"` escaping meant for a

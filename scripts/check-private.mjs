@@ -64,8 +64,7 @@ export function check(files) {
   return problems;
 }
 
-// CHANGELOG.md is not checked yet: other open pull requests have it.
-const SKIP = /(?:^|\/)(?:CHANGELOG\.md|package-lock\.json|Cargo\.lock|project\.pbxproj)$|\.(?:png|jpe?g|gif|webp|ico|icns|jar|ttf|woff2?|zip)$/;
+const SKIP = /(?:^|\/)(?:package-lock\.json|Cargo\.lock|project\.pbxproj)$|\.(?:png|jpe?g|gif|webp|ico|icns|jar|ttf|woff2?|zip)$/;
 
 function main() {
   const names = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0");
