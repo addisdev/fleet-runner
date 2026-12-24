@@ -277,7 +277,12 @@ async function runNightlyBuildsChecks(check: Check) {
   const origin = path.join(dir, "origin");
   mkdirSync(path.join(origin, "tvos", "Kept.xcodeproj"), { recursive: true });
   writeFileSync(path.join(origin, "tvos", ".gitignore"), "*.xcodeproj/\n.derived/\n");
-  writeFileSync(path.join(origin, "tvos", "project.yml"), "name: SleepyMeadow\n");
+  const project = "name: SleepyMeadow\npackages:\n  Core:\n    path: ../apple/Core\n";
+  writeFileSync(path.join(origin, "tvos", "project.yml"), project);
+  for (const d of ["apple/Core", "backend"]) {
+    mkdirSync(path.join(origin, d), { recursive: true });
+    writeFileSync(path.join(origin, d, "file"), "one\n");
+  }
   writeFileSync(path.join(origin, "tvos", "Kept.xcodeproj", "project.pbxproj"), "committed\n");
   execFileSync("git", ["init", "-q", "-b", "develop", origin], { stdio: "pipe" });
   git(origin, "add", "-f", ".");
@@ -322,7 +327,11 @@ async function runNightlyBuildsChecks(check: Check) {
     const kill = setTimeout(() => p.kill("SIGKILL"), 60_000);
     p.on("exit", (code) => { clearTimeout(kill); resolve({ code: code ?? -1, out }); });
   });
-  const commit = () => { writeFileSync(path.join(origin, "tvos", "project.yml"), `# ${Math.random()}\n`); git(origin, "commit", "-q", "-am", "next"); };
+  const commit = (file = "tvos/project.yml") => {
+    writeFileSync(path.join(origin, file), `${file === "tvos/project.yml" ? project : ""}# ${Math.random()}\n`);
+    git(origin, "commit", "-q", "-am", "next");
+  };
+  const xcodebuilds = () => readFileSync(calls, "utf8").split("\n").length - 1;
 
   try {
     const r1 = await build();
@@ -342,6 +351,20 @@ async function runNightlyBuildsChecks(check: Check) {
     const r3 = await build({ FAKE_PROJECT: "NextName" });
     check("builds: the next rename fails by name, before xcodebuild runs",
       r3.code === 1 && /no SleepyMeadow\.xcodeproj in .*renamed/.test(r3.out) && readFileSync(calls, "utf8") === before && uploads.length === 1, r3.out);
+
+    // What counts as a change: the app's folder and what its project.yml names outside it.
+    await build();
+    let built = xcodebuilds();
+    uploads.length = 0;
+    commit("backend/file");
+    const r4 = await build();
+    check("builds: a commit to what the app does not use republishes the last build",
+      r4.code === 0 && xcodebuilds() === built && uploads.length === 1 && /unchanged; republished/.test(r4.out), r4.out);
+    commit("apple/Core/file");
+    built = xcodebuilds();
+    const r5 = await build();
+    check("builds: a commit to shared code outside the app's folder is built",
+      r5.code === 0 && xcodebuilds() === built + 1 && uploads.length === 2 && !/unchanged/.test(r5.out), r5.out);
   } finally {
     server.close();
   }
