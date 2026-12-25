@@ -287,13 +287,17 @@ export const NEVER_SWITCHED_OFF: readonly string[] = ["crash", "anr", "first_run
 /**
  * A finding, as the executor posts it to the collector's `POST /findings`.
  *
- * `fingerprint` is what merges duplicates (T2): app, surface, screen, check and
- * the message with its numbers, ids and quoted strings stripped. The collector
- * upserts on it, so the second night that sees the same crash raises a count
- * instead of a second report.
+ * `fingerprint` is what merges duplicates (T2); identity.ts says what is in one.
+ * The collector upserts on it, so the second night that sees the same crash
+ * raises a count instead of a second report.
  */
 export type ExploreFinding = {
   fingerprint: string;
+  /**
+   * Fingerprints this same finding had under an earlier formula or another id of
+   * its screen. A finding stored under one of them is this one, verdict and all.
+   */
+  previous_fingerprints?: string[];
   app: string;
   build: string;
   platform: string;

@@ -39,6 +39,51 @@ history.
 A **precision table** at the top shows, for every check that has verdicts, how
 often it was right and whether it has been switched off.
 
+## One finding per defect
+
+The same defect seen again raises **Seen** on the finding you already have. What
+counts as the same:
+
+| Check | One finding per |
+|---|---|
+| Crash, ANR | App and message, on any screen |
+| Accessibility | App, kind of problem (no label, too small) and the control's id, on any screen. A control with no id, or one whose id only names an icon (`xmark`) or a system widget: its type and label, on one screen |
+| Visual | App, screen, class (`clipped`, `overlap`…) and [condition](job.md#conditions). What the judge quoted is in the detail |
+| Goal | App, mission and condition, wherever the mission ended |
+| Dead control, frozen, blank | App, screen and control |
+
+Touch screens and TVs are always counted apart.
+
+Because a visual finding covers its whole class on that screen, a verdict does
+too: after **Not a bug** on a clipped label, another clipped label on the same
+screen under the same condition raises that finding's count and does not come
+back as new. Reopen it if the new screenshot shows something else.
+
+**When the rules change**, your verdicts stay. The explorer sends the
+fingerprints a sighting would have had before
+(`previous_fingerprints`), and a finding stored under one of them is the same
+finding. When several old ones turn out to be one, the sighting goes to the one
+marked Real, then to any other you have ruled on, then to the oldest; a
+duplicate counts on its original. One case cannot be matched: a visual finding
+from before 2026-12-25 was keyed on the judge's own words, so it is found again
+only if the judge says where the defect is in the same words.
+
+## What is never filed
+
+These are dropped before a finding exists:
+
+- **What is not the app's**: Android Settings, Health Connect, permission
+  dialogs, the home screen, the iOS keyboard and AutoFill menu, the status bar
+  (except when the app's own text runs under it) and Safari's toolbar.
+- **A dead control that has answered**: the app is already showing an error
+  message, or the tap landed on the keyboard.
+- **Text that is only scrolled**: "clipped" at the edge of a scrolling page,
+  under the bottom bar or at the end of a sideways row, and text behind an open
+  dialog. The harness looks for the quoted text in the tree; if it is not there,
+  the judge is believed.
+- **A black player in a build with stub clips** (the card launches it with
+  `-uiTestStubCatalog`), and a goal that failed only because nothing played.
+
 ## Precision and switching checks off
 
 For each app, check and visual class:
@@ -217,9 +262,14 @@ scope ([Authentication](../deploy/auth.md)). The body is an
 |---|---|
 | `201 {id, new: true, seen_count, issue}` | A new finding |
 | `200 {id, new: false, seen_count, issue}` | Seen before: the count, last-seen time and builds go up; the replay is replaced only by a better one; severity only rises; the first title, steps and evidence stay; the verdict is never touched |
-| `400` | A missing field, an unknown check, a bad severity or hash, `reproduced > attempts` |
+| `400` | A missing field, more than 500 `previous_fingerprints`, an unknown check, a bad severity or hash, `reproduced > attempts` |
 | `413` | A body over 128 KB |
 | `422` | A replay that reproduced 0 times, or `replay: null` on anything but a crash |
+
+`previous_fingerprints` is optional: up to 500 fingerprints this finding had
+under an earlier rule or another id of its screen. It is looked up only when
+`fingerprint` itself is unknown, and only among the same app's findings of the
+same check.
 
 `check` is one of `crash anr frozen blank left_app a11y visual goal
 dead_control first_run`. `subclass` is the visual judge's class. Earlier releases also

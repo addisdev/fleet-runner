@@ -86,7 +86,7 @@ question again:
 | `crash`, `anr` | A new crash with the same signature (normalised) |
 | `blank` | The app in front and the screen one flat colour |
 | `frozen` | Press Back: still identical, still in front |
-| `dead_control` | Tap the same point: picture and tree unchanged |
+| `dead_control` | Tap the same point: picture and tree unchanged, with no error message showing and no keyboard over it |
 | `a11y` | After two seconds to settle, the same control still unlabelled |
 | `visual` | The judge, on the replay's screen, names the same class |
 | `goal` | The judge, with the card's success line and the walk read again during the replay, says not met |
@@ -111,8 +111,11 @@ A screen's identity is what is on it structurally: resource ids and
 accessibility identifiers, the classes of its tappable controls, and its short
 static labels. Numbers, dates and long text are left out, so a list of three
 plants and a list of thirty are the same screen and a ticking clock does not
-make a new one. Two observations are the same screen when those sets overlap by
-at least 60%; without a tree, a picture hash decides.
+make a new one. So are typed text, the keyboard, the status bar and a picture's
+dark or light variant. Two observations are the same screen when those sets
+overlap by at least 60%; without a tree, a picture hash decides. After nothing
+but scrolling or typing, a look that shares at least 30% with the one before it
+is still that screen, and each part of a long page is checked once.
 
 The map is a JSON file per app on the executor host
 (`~/.fleet/explore/<app>/screenmap.json`) and grows night over night. It does
@@ -121,16 +124,20 @@ three jobs:
 - **Novelty.** The model hears whether the screen is new, which turns a random
   walk into exploration.
 - **Names.** Findings say "Plant detail", taken from the most title-like text
-  near the top of the screen, rather than a hash.
+  near the top of the screen, rather than a hash. Plain text comes before a
+  logo or a button.
 - **Memory.** The second night starts knowing the first night's screens, and is
   pointed at the ones it has not reached.
 
 ## Fingerprints and duplicates
 
 A finding's fingerprint is a hash of the app, the surface (touch or D-pad), the
-screen, the check, and the message with its numbers, hex values, ids and quoted
-strings stripped. The collector merges on it, so a crash seen again tomorrow
-raises `seen_count` and records the new build instead of making a second report.
+check, and what identifies the defect for that check: the control's id, the
+visual class and condition, the mission, or the message with its numbers, hex
+values, ids and quoted strings stripped. Most include the screen.
+[One finding per defect](findings.md#one-finding-per-defect) has the table. The
+collector merges on it, so a crash seen again tomorrow raises `seen_count` and
+records the new build instead of making a second report.
 
 Crashes and ANRs are fingerprinted **without** the screen: the same exception
 reached from two screens is one bug in shared code, and splitting it would
