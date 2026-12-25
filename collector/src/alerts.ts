@@ -118,6 +118,7 @@ export function evaluate(now = new Date(), sizes: { dbBytes: number; logBytes: n
   const devices = db
     .prepare(
       `SELECT device_id, pools, pools_override, last_beacon, name, ttl_s,
+              (SELECT label FROM device_reservations r WHERE r.device_id = devices.device_id) AS reserved_for,
               CAST(strftime('%s','now') - strftime('%s', last_seen) AS INTEGER) AS age_s
        FROM devices`,
     )
@@ -128,6 +129,7 @@ export function evaluate(now = new Date(), sizes: { dbBytes: number; logBytes: n
     last_beacon: string | null;
     name: string | null;
     ttl_s: number | null;
+    reserved_for: string | null;
     age_s: number;
   }[];
 
@@ -144,18 +146,24 @@ export function evaluate(now = new Date(), sizes: { dbBytes: number; logBytes: n
     // is often read somewhere the id is what you need to act on it.
     const label = d.name ? `${d.name} (${d.device_id})` : d.device_id;
     if (d.age_s > THRESHOLDS.deviceOfflineS) {
-      // Only named devices. A name is the operator saying "this one is mine and
+      // Only named or reserved devices. A name is the operator saying "this one is mine and
       // I want to know" -- everything on the shelf gets one. An unnamed row is
       // a device that wandered past: a phone that registered from the desk for
       // one benchmark, a simulator a suite created. Alerting on those produced
       // 79 open alerts against 6 real devices, with seen_count past 33,000, and
       // an alert channel nobody reads is the failure this rule exists to avoid.
-      if (d.name) {
+      //
+      // A reservation says the same thing in a second way: a job of its own
+      // depends on exactly this device. A reserved phone that had lost its name
+      // to a factory reset fell off its cable, and every job sent to it skipped
+      // for two days with no alert.
+      if (d.name || d.reserved_for) {
+        const kept = d.reserved_for ? `, and it is reserved for ${d.reserved_for}` : "";
         out.push({
           rule: "device-offline",
           subject: d.device_id,
           severity: "warning",
-          message: `${label} has not checked in for ${Math.round(d.age_s / 60)} min`,
+          message: `${label} has not checked in for ${Math.round(d.age_s / 60)} min${kept}`,
         });
       }
       // Battery and thermal readings from a silent device describe whenever it

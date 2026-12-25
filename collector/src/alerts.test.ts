@@ -125,6 +125,33 @@ export function runAlertChecks(check: Check) {
     );
   });
 
+  // A reservation is the operator saying "a job depends on this one", so it
+  // counts like a name does. A reserved phone with no name went quiet for two
+  // days while every job sent to it skipped, and nothing alerted.
+  inTempDir((dir) => {
+    const db = openDb(dir);
+    const add = (id: string, age: number, ttl: number | null = null) =>
+      db.prepare(
+        `INSERT INTO devices (device_id, descriptor, pools, ttl_s, last_seen)
+         VALUES (?, '{"model":"AlertTest"}', '[]', ?, datetime('now', ?))`,
+      ).run(id, ttl, `-${age} seconds`);
+    const reserve = (id: string) =>
+      db.prepare("INSERT INTO device_reservations (device_id, label) VALUES (?, 'its-own-job')").run(id);
+    add("reserved-and-gone", 3600);
+    add("reserved-and-here", 10);
+    add("reserved-but-expired", 3600, 300);
+    add("neither", 3600);
+    for (const id of ["reserved-and-gone", "reserved-and-here", "reserved-but-expired"]) reserve(id);
+
+    const offline = evaluate(new Date(), NO_SIZES).filter((f) => f.rule === "device-offline");
+    check(
+      "a reserved device that went quiet alerts without a name, and only that one",
+      offline.length === 1 && offline[0].subject === "reserved-and-gone",
+      JSON.stringify(offline.map((f) => f.subject)),
+    );
+    check("and the alert says what it was reserved for", (offline[0]?.message ?? "").includes("its-own-job"), offline[0]?.message);
+  });
+
   // A laptop somebody carries is not a shelf phone. `personal` exempts it from
   // low-battery -- which alerted its owner about their own laptop twice in one
   // week -- and from nothing else: thermal still counts.

@@ -16,6 +16,10 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A reserved phone that goes quiet raises `device-offline` even when it has no name.** The alert was for named devices only, so a phone kept for one job could fall off its cable and every job sent to it skipped with nothing said.
+
 ### Added
 
 - **`build-check` tries a tester build on a real phone.** It installs the build over the one before it, or has Google Play install it the way a tester gets it, opens it, visits each main tab, and does it again at the largest text size. The result is a sentence a person can act on (`failed at Journal: it crashed`), with a picture of every screen. A phone that could not run it says it was skipped, never that the build passed. ([docs](docs/workloads/host.md#build-check))
