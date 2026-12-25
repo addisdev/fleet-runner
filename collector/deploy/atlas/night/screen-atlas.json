@@ -9,7 +9,7 @@
   "priority": 55,
   "needs_gb": 10,
   "unloads_shelf": false,
-  "max_minutes": 45,
+  "max_minutes": 75,
   "nights": "daily",
   "wait_minutes": 120
 }

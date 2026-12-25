@@ -274,6 +274,9 @@ from that set is not a screen the app lost.
   process holds one of its `ports`.
 - **`minutes` is a hard limit**, the build included. A walk past it is stopped
   with everything it started, and the pictures it had are kept.
+- **A set shows one day.** A walk that could still be running at midnight lets
+  the other apps go first, then starts just after midnight. Until then the job
+  sleeps, so the queue's `max_minutes` has to cover that wait too.
 - **`until` ends a walk early, as finished**, at the first line of its output
   that matches: a walk's later parts can cost more than they show every build.
   `give_up` ends it as failed.

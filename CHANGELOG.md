@@ -23,6 +23,7 @@ a CI job fails when they disagree.
 
 ### Changed
 
+- **HomeLake's night pictures have 30 minutes, and never cross midnight.** The walk needs about 20 with its build, so a slow night lost the last screens, and a set taken across midnight showed two different days. A walk that could run past midnight now lets the other apps go first and starts just after it. Copy `deploy/atlas/night/screen-atlas.json` to the host's queue again: its limit is 75 minutes.
 - **Dozehound's TV runs look for `com.taylab.sleepymeadow.debug`.** The Android app's id changed
   (addisdev/dozehound#359). Re-seed the schedules once a nightly build with the new id is on the collector.
 - **The tvOS bench cards match today's Sleepy Meadow.** Five cards asked for things the app no longer has (Naptime, All channels, the account-linking screen on Trails). Five new ones replace them, under new ids: `bench-focus-play`, `bench-focus-field-day`, `bench-play-fireplace`, `bench-play-and-back` and `bench-connect-code`. The checks of `bench-focus-meadow`, `bench-pause` and `bench-pause-resume` are stricter or updated, so do not compare tvOS bench totals across this change. `explore-tv-check.ts --tvos` replays every card's known keys on a simulator.
