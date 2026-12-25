@@ -381,7 +381,11 @@ export type A11yCheckOptions = {
   minTargetPt?: number;
   /** Cap per check, so one pathological screen cannot fill a report. */
   cap?: number;
+  /** Put the element on each finding about one. Off by default: findings are stored as they are in audit reports. */
+  withNode?: boolean;
 };
+
+export type A11yFinding = Finding & { node?: A11yNode };
 
 /**
  * Judge one tree.
@@ -403,11 +407,12 @@ export function a11yFindings(
   tree: A11yNode[],
   geometry: A11yGeometry,
   opts: A11yCheckOptions,
-): Finding[] {
+): A11yFinding[] {
   const nodes = withoutDecorativeImages(tree);
   const minPt = opts.minTargetPt ?? 44;
   const cap = opts.cap ?? 25;
-  const found: Finding[] = [];
+  const found: A11yFinding[] = [];
+  const about = (n: A11yNode) => (opts.withNode ? { node: n } : {});
 
   const toPoints = (px: number): number | null => {
     if (geometry.unit === "points") return px;
@@ -450,6 +455,7 @@ export function a11yFindings(
           // Say what a screen reader gets, because "add a label" is only
           // actionable once you know the id it is missing from.
           detail: `${nameOf(n)} is tappable but announces nothing (no label, text or value)`,
+          ...about(n),
         });
       }
     }
@@ -471,6 +477,7 @@ export function a11yFindings(
               check: "a11y-target-size",
               page: opts.step,
               detail: `${n.label || n.text || nameOf(n)} is ${w.toFixed(0)}x${h.toFixed(0)}pt, under the ${minPt}pt minimum`,
+              ...about(n),
             });
           }
         }

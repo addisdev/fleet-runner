@@ -30,15 +30,20 @@ import path from "node:path";
 import { a11yFindings, withoutDecorativeImages, type A11yGeometry, type A11yNode } from "../../a11y-tree.js";
 import { resolveFlow, runFlow } from "../flows.js";
 import type { Target } from "../types.js";
+import { a11yGroup, a11yKey, conditionKey, normalizeMessage, type Group } from "./identity.js";
 import { dhash, hamming, isBlank } from "./image.js";
-import { judgeGoal, judgeVisual } from "./judge.js";
+import { judgeGoal, judgeVisual, type VisualIssue } from "./judge.js";
 import { leash, leftApp, ownNodes, snap } from "./leash.js";
 import { Conversation, convertCall, missionPrompt, systemPrompt, type ModelConfig } from "./model.js";
+import { appsOwn, deadTapExcuse, ownLook, usesStubClips } from "./noise.js";
 import { replayThrough, type Executed } from "./replay.js";
 import { describeAction } from "./report.js";
 import { appNodes, screenName, type ScreenEntry, type ScreenMap } from "./screenmap.js";
 import type { Action, Actuator, CheckName, Mission, Observation, TrajectoryStep } from "./types.js";
 import { BROUGHT_BACK, RESTARTED, visibleTexts, walkText, type WalkStep } from "./walk.js";
+
+/** The keys an identity is built from moved to identity.ts; these names are still part of the loop. */
+export { a11yKey, fingerprint, normalizeMessage } from "./identity.js";
 
 export type LoopDeps = {
   actuator: Actuator;
@@ -63,6 +68,8 @@ export type LoopDeps = {
   disabledChecks?: string[];
   /** Language the app should be in tonight, for the untranslated check. */
   language?: string | null;
+  /** The condition in force, by name ("large-text+dark"): part of what a visual or goal finding is. */
+  condition?: string;
   /** Lines added to the mission prompt: today's changes, the condition in force. */
   hints?: string[];
   /** Maestro env for the setup flow (credentials resolved on the host). */
@@ -100,6 +107,8 @@ export type Candidate = {
   upTo: number;
   /** What makes two of these the same: crash signature, visual class, element. */
   key: string;
+  /** What it is grouped by instead, for the checks whose message moves (identity.ts). */
+  group?: Group;
   /** For a dead control: where it is, so the replay can tap it again. */
   point?: { x: number; y: number };
   /** For visual: which class the judge named. */
@@ -155,13 +164,6 @@ export function endpointFailure(error: string | undefined): boolean {
   return !!error && error !== "the reply had no tool call";
 }
 
-/** Numbers, hex, ids and quoted strings out of a message, so two of the same crash fingerprint alike. */
-export function normalizeMessage(s: string): string {
-  return s.toLowerCase()
-    .replace(/0x[0-9a-f]+/g, "#").replace(/\b[0-9a-f]{8,}\b/g, "#").replace(/\d+/g, "#")
-    .replace(/'[^']*'|"[^"]*"/g, "'…'").replace(/\s+/g, " ").trim().slice(0, 200);
-}
-
 /**
  * What the tree says the screen's state is: every element's text, value and
  * on/off state. Two looks with the same picture hash and the same state are
@@ -197,13 +199,37 @@ export function geometryOf(o: Observation): A11yGeometry {
 export function screenA11y(o: Observation, appId: string, step: string, cap: number) {
   if (!o.nodes) return [];
   const own = withoutDecorativeImages(appNodes(ownNodes(o.nodes, o.foreground, appId)));
-  return a11yFindings(onScreen(own, o.width, o.height), geometryOf(o), { step, cap })
-    .filter((f) => f.check === "a11y-label" || f.check === "a11y-target-size");
+  return a11yFindings(onScreen(own, o.width, o.height), geometryOf(o), { step, cap, withNode: true })
+    .flatMap((f) => (f.node && (f.check === "a11y-label" || f.check === "a11y-target-size")
+      ? [{ ...f, group: a11yGroup(f.check, f.node, f.detail) }] : []));
 }
 
-/** An a11y finding's identity: the control and the kind of problem, without where it sat or its exact size. */
-export function a11yKey(detail: string): string {
-  return detail.replace(/ at -?\d+,-?\d+ \(\d+x\d+\)/, "").replace(/ is \d+x\d+pt,/, " is undersized,");
+/** Two a11y problems with one control: the same kind, the same element. */
+const sameGroup = (a: Group, b: Group) => a.parts.join("|") === b.parts.join("|");
+
+/**
+ * The judge's issues as one candidate per class: a second clipped label on one
+ * screen is the same finding, and what the judge quoted from each is its detail.
+ */
+export function visualGroups(issues: VisualIssue[]): { cls: VisualIssue["cls"]; detail: string; formerKeys: string[] }[] {
+  const out = new Map<string, { cls: VisualIssue["cls"]; said: string[]; formerKeys: string[] }>();
+  for (const i of issues) {
+    const g = out.get(i.cls) ?? { cls: i.cls, said: [], formerKeys: [] };
+    g.said.push(`${i.description}${i.where ? ` (${i.where})` : ""}`);
+    g.formerKeys.push(`${i.cls}:${i.where}`);
+    out.set(i.cls, g);
+  }
+  return [...out.values()].map(({ cls, said, formerKeys }) => ({ cls, detail: said.join(" Also: "), formerKeys }));
+}
+
+const visualGroup = (cls: string, condition: string, formerKeys: string[]): Group => ({ parts: [cls, condition], perScreen: true, formerKeys });
+
+/** Did what the last step did leave the app on the page it was on? A tap may open anything; a scroll does not. */
+export function staysOnPage(actions: Action[]): boolean {
+  return actions.length > 0 && actions.every((a) => a.kind === "wait" || a.kind === "hide_keyboard"
+    || (a.kind === "type" && !a.enter)
+    || (a.kind === "scroll" && (a.direction === "up" || a.direction === "down"))
+    || (a.kind === "swipe" && Math.abs(a.y2 - a.y1) > 2 * Math.abs(a.x2 - a.x1)));
 }
 
 /** What a person would call a control: its label, its text, or its id. */
@@ -213,14 +239,6 @@ const nodeName = (n: A11yNode | null | undefined): string | undefined =>
 /** Nothing happened between two looks. */
 export function unchanged(h1: string, s1: string, h2: string, s2: string): boolean {
   return hamming(h1, h2) <= 2 && s1 === s2;
-}
-
-export function fingerprint(app: string, surface: string, screen: string, check: string, key: string): string {
-  // Crashes are fingerprinted without the screen: the same exception reached
-  // from two screens is one bug, and splitting it would double the morning
-  // list for every crash in shared code.
-  const where = check === "crash" || check === "anr" ? "*" : screen;
-  return createHash("sha1").update([app, surface, where, check, normalizeMessage(key)].join("|")).digest("hex");
 }
 
 /** Bench check (B4): is the mission's end state on the final screen? */
@@ -286,17 +304,24 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     caps,
   );
 
+  const condition = conditionKey(d.condition);
+  const stub = usesStubClips(m.launch_args);
   const a11yDone = new Set<string>();
+  /** What each screen said when the mission first came to it, before anything was done there. */
+  const firstTexts = new Map<string, Set<string>>();
   const deadTaps = new Map<string, number>();
   let results: string[] = [];
   let lastNewStep = 0;
   let consecutiveErrors = 0;
   let sameScreenRun = 0;
   let prevHash: string | null = null;
-  let pending: { tapKey: string; hashBefore: string; sigBefore: string; point: { x: number; y: number }; label: string } | null = null;
+  let pending: { tapKey: string; hashBefore: string; sigBefore: string; point: { x: number; y: number }; label: string; look: Observation } | null = null;
   let prevSig = "";
   let lastObs: Observation | null = null;
+  /** The last look at the app itself, not at a permission dialog or the home screen. */
+  let lastOwn: Observation | null = null;
   let lastScreenId: string | null = null;
+  let lastLook: string | null = null;
   let lastTurnError: string | undefined;
   let rewarms = 0;
   // Did anything touch the device after the last look? When not, that look
@@ -334,15 +359,21 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     if (obs.nodes) writeFileSync(path.join(shotsDir, shotName.replace(/\.png$/, ".nodes.json")), JSON.stringify(obs.nodes));
     const hash = dhash(obs.png);
     const sig = stateSig(obs.nodes);
-    const place = d.map.identify(obs.nodes, hash, obs.height, d.night);
+    const place = d.map.identify(obs.nodes, hash, obs.height, d.night, staysOnPage(executed.flatMap((e) => (e.step === i - 1 ? [e.kind === "action" ? e.action : { kind: "key", key: "home" } as Action] : []))));
     if (place.newEver) stats.newScreensEver++;
-    if (place.newThisRun) { lastNewStep = i; stats.screensThisRun++; }
+    if (place.newThisRun) stats.screensThisRun++;
+    if (place.newThisRun || place.newPart) lastNewStep = i;
+    const own = ownLook(obs, appId);
+    if (own) lastOwn = obs;
 
-    const prevScreen = lastScreenId;
+    const prevLook = lastLook;
+    lastLook = place.look;
     lastScreenId = place.entry.id;
     const stepChecks: TrajectoryStep["checks"] = [];
     const notices: string[] = [];
     const flag = (c: Omit<Candidate, "step" | "screen" | "upTo" | "shot">) => {
+      // Not the app's screen, so nothing on it is the app's bug. A crash does not come this way.
+      if (!own) return;
       if (d.disabledChecks?.includes(c.check)) return;
       if (c.check === "visual" && c.visualClass && d.disabledVisual?.includes(c.visualClass)) return;
       candidates.push({ ...c, step: i, screen: place.entry, upTo: executed.length, shot: shotName });
@@ -351,7 +382,11 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
 
     // A dead control: the previous step tapped something tappable and the
     // screen did not change at all. Twice on the same control is a candidate.
-    if (pending && unchanged(pending.hashBefore, pending.sigBefore, hash, sig)) {
+    // Unless the app has already said what is wrong, or the tap hit the keyboard.
+    const ownNow = appsOwn(obs, appId);
+    if (!firstTexts.has(place.entry.id)) firstTexts.set(place.entry.id, new Set(visibleTexts(ownNow)));
+    if (pending && unchanged(pending.hashBefore, pending.sigBefore, hash, sig)
+      && !deadTapExcuse(pending.look, ownNow, pending.point, firstTexts.get(place.entry.id))) {
       const n = (deadTaps.get(pending.tapKey) ?? 0) + 1;
       deadTaps.set(pending.tapKey, n);
       if (n === 2) {
@@ -368,7 +403,10 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     sameScreenRun = prevHash && unchanged(prevHash, prevSig, hash, sig) ? sameScreenRun + 1 : 0;
     prevHash = hash;
     prevSig = sig;
-    if (sameScreenRun === 4) {
+    const blank = own && (i > 1 || sameScreenRun === 4) ? isBlank(obs.png) : null;
+    // A player with only stub clips is black, and stays black whatever is pressed.
+    const stubPlayer = stub && blank?.black === true;
+    if (sameScreenRun === 4 && !stubPlayer) {
       flag({
         check: "frozen", severity: "high", source: "oracle", key: place.entry.id,
         title: `${place.entry.name} stops responding`,
@@ -377,13 +415,12 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
       notices.push("The screen has not changed for several steps. Try going back, or a different control.");
     }
 
-    if (i > 1 && obs.foreground === appId) {
-      const b = isBlank(obs.png);
-      if (b.blank) {
+    if (i > 1 && obs.foreground === appId && blank && !stubPlayer) {
+      if (blank.blank) {
         flag({
           check: "blank", severity: "high", source: "oracle", key: place.entry.id,
           title: `Blank screen after reaching ${place.entry.name}`,
-          detail: `The app is in front and the screen is one flat colour (luminance spread ${b.stddev}).`,
+          detail: `The app is in front and the screen is one flat colour (luminance spread ${blank.stddev}).`,
         });
       }
     }
@@ -420,12 +457,12 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // replay "reproduced" it because the replay read the tree at the same
     // moment). Controls cut off by the screen's edge are left out too: the
     // text of a half-visible row is not in the tree yet.
-    if (obs.nodes && prevScreen === place.entry.id && !a11yDone.has(place.entry.id)) {
-      a11yDone.add(place.entry.id);
+    if (obs.nodes && prevLook === place.look && !a11yDone.has(place.look)) {
+      a11yDone.add(place.look);
       for (const f of screenA11y(obs, appId, place.entry.name, 5)) {
         const size = f.check === "a11y-target-size";
         flag({
-          check: "a11y", severity: "low", source: "oracle", key: a11yKey(f.detail),
+          check: "a11y", severity: "low", source: "oracle", key: a11yKey(f.detail), group: f.group,
           title: size ? `Touch target too small on ${place.entry.name}` : `Unlabelled control on ${place.entry.name}`,
           detail: f.detail,
         });
@@ -436,14 +473,14 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // up: its tree carries the keyboard, it is the same screen, and what the
     // form looks like above the keyboard is still worth one look.
     const withKeyboard = !!obs.nodes && obs.keyboard === true && appNodes(obs.nodes).length < obs.nodes.length;
-    if (d.judge && !d.disabledChecks?.includes("visual") && d.map.firstLook(`${place.entry.id}${withKeyboard ? ":keyboard" : ""}`)) {
-      const v = await judgeVisual(d.judge, obs.png, { language: d.language, disabled: d.disabledVisual, facts: { keyboard: obs.keyboard } });
+    if (d.judge && own && !d.disabledChecks?.includes("visual") && d.map.firstLook(`${place.look}${withKeyboard ? ":keyboard" : ""}`)) {
+      const v = await judgeVisual(d.judge, obs.png, judgeOptions(d, obs, stub));
       if (v.error) d.log(`visual judge: ${v.error.slice(0, 160)}`);
-      for (const issue of v.issues) {
+      for (const { cls, detail, formerKeys } of visualGroups(v.issues)) {
         flag({
-          check: "visual", severity: issue.cls === "raw_error" ? "high" : "medium", source: "judge",
-          key: `${issue.cls}:${issue.where}`, visualClass: issue.cls,
-          title: `${issue.cls.replace("_", " ")} on ${place.entry.name}`, detail: `${issue.description}${issue.where ? ` (${issue.where})` : ""}`,
+          check: "visual", severity: cls === "raw_error" ? "high" : "medium", source: "judge",
+          key: formerKeys[0], group: visualGroup(cls, condition, formerKeys), visualClass: cls,
+          title: `${cls.replace("_", " ")} on ${place.entry.name}`, detail,
         });
       }
     }
@@ -560,9 +597,9 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
           stats.actions++;
           actedSinceLook = true;
           answers.push(snapped.miss ? "ok (nothing tappable at that point)" : "ok");
-          if ((snapped.action.kind === "tap") && snapped.node && !snapped.miss) {
+          if ((snapped.action.kind === "tap") && snapped.node && !snapped.miss && own && ownNow.includes(snapped.node)) {
             const label = (snapped.node.label || snapped.node.text || snapped.node.id.split("/").pop() || snapped.node.cls).trim();
-            pending = { tapKey: `${place.entry.id}:${label}:${snapped.node.id}`, hashBefore: before, sigBefore: sig, point: { x: snapped.action.x, y: snapped.action.y }, label };
+            pending = { tapKey: `${place.entry.id}:${label}:${snapped.node.id}`, hashBefore: before, sigBefore: sig, point: { x: snapped.action.x, y: snapped.action.y }, label, look: obs };
           }
         } catch (e) {
           answers.push(`error: ${(e as Error).message.slice(0, 200)}`);
@@ -643,12 +680,15 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // over from step 1): where it stopped is the agent's failure, and the judge
     // would file it as the app's, then "reproduce" it by looking again.
     const judgeable = !cutOff && stats.endedBy !== "model";
-    if (judgeable && d.judge && m.success && !m.check && !d.disabledChecks?.includes("goal")) {
-      const g = await judgeGoal(d.judge, final.png, m.goal, m.success, final.nodes, walkText(walk));
+    // The end state is the app's own last screen: a permission dialog or the
+    // home screen on top of it says nothing about the goal.
+    const end = ownLook(final, appId) ? final : lastOwn;
+    if (judgeable && end && d.judge && m.success && !m.check && !d.disabledChecks?.includes("goal")) {
+      const g = await judgeGoal(d.judge, end.png, m.goal, m.success, end.nodes, walkText(walk), { stubClips: stub });
       goal = { met: g.met, reason: g.reason };
       if (g.met === false) {
         candidates.push({
-          check: "goal", severity: "medium", source: "judge", key: m.id, step: stats.steps, screen: finalScreen,
+          check: "goal", severity: "medium", source: "judge", key: m.id, group: { parts: [m.id, condition], perScreen: false, formerKeys: [m.id] }, step: stats.steps, screen: finalScreen,
           upTo: executed.length, shot: "final.png", goal: { goal: m.goal, success: m.success },
           title: `"${m.title}" did not hold`, detail: `${m.success} — but: ${g.reason}`,
         });
@@ -684,6 +724,7 @@ export async function confirm(
 ): Promise<Confirmed> {
   const notes: string[] = [];
   let reproduced = 0;
+  let named: { cls: VisualIssue["cls"]; detail: string } | null = null;
   const m = r.mission;
   for (let k = 0; k < attempts; k++) {
     try {
@@ -696,14 +737,21 @@ export async function confirm(
       await d.actuator.crashes(d.appId);
       const seen = c.check === "goal" && c.goal ? await replayWalk(c, r, d) : null;
       if (!seen) await replayThrough(d.actuator, d.appId, r.executed, c.upTo, m.launch_args);
-      const hit = await checkAgain(c, d, seen);
+      const hit = await checkAgain(c, d, seen, usesStubClips(m.launch_args));
       notes.push(`attempt ${k + 1}: ${hit.hit ? "reproduced" : "not reproduced"}${hit.note ? ` (${hit.note})` : ""}`);
-      if (hit.hit) reproduced++;
+      if (hit.hit) { reproduced++; named ??= hit.named ?? null; }
     } catch (e) {
       notes.push(`attempt ${k + 1}: replay failed: ${(e as Error).message.slice(0, 160)}`);
     }
   }
-  return { ...c, attempts, reproduced, replayNotes: notes };
+  const done = { ...c, attempts, reproduced, replayNotes: notes };
+  // An agent's lead names no class. Once the judge has, it is that finding,
+  // whatever words the agent reported it in.
+  if (!named || c.check !== "visual" || c.visualClass) return done;
+  return {
+    ...done, visualClass: named.cls, detail: `${c.detail} The judge: ${named.detail}`,
+    group: visualGroup(named.cls, conditionKey(d.condition), [c.key]),
+  };
 }
 
 /**
@@ -718,7 +766,7 @@ async function replayWalk(c: Candidate, r: MissionResult, d: LoopDeps): Promise<
   const look = async (step: number, did: string[]) => {
     const o = await d.actuator.observe().catch(() => null);
     if (!o) return;
-    if (!leftApp(o.foreground, d.appId)) last = o;
+    if (ownLook(o, d.appId)) last = o;
     const texts = visibleTexts(o.nodes);
     if (walk.length) walk[walk.length - 1].did = did;
     walk.push({ step, screen: screenName(o.nodes, o.height, "a screen"), appeared: texts.filter((t) => !before.has(t)), did: [], refused: 0 });
@@ -731,7 +779,17 @@ async function replayWalk(c: Candidate, r: MissionResult, d: LoopDeps): Promise<
   return { walk, last };
 }
 
-async function checkAgain(c: Candidate, d: LoopDeps, seen: { walk: WalkStep[]; last: Observation | null } | null = null): Promise<{ hit: boolean; note?: string }> {
+/** What the judge is told about a look, the same on the night and on the replay. */
+function judgeOptions(d: LoopDeps, o: Observation, stub: boolean) {
+  return {
+    language: d.language, disabled: d.disabledVisual, facts: { keyboard: o.keyboard, stubClips: stub, largeText: conditionKey(d.condition).split("+").includes("large-text") },
+    seen: { nodes: o.nodes, width: o.width, height: o.height },
+  };
+}
+
+async function checkAgain(
+  c: Candidate, d: LoopDeps, seen: { walk: WalkStep[]; last: Observation | null } | null = null, stub = false,
+): Promise<{ hit: boolean; note?: string; named?: { cls: VisualIssue["cls"]; detail: string } }> {
   const a = d.actuator;
   switch (c.check) {
     case "crash":
@@ -759,6 +817,8 @@ async function checkAgain(c: Candidate, d: LoopDeps, seen: { walk: WalkStep[]; l
       await a.act({ kind: "tap", ...c.point });
       await sleep(1200);
       const o2 = await a.observe();
+      const excuse = ownLook(o1, d.appId) ? deadTapExcuse(o1, appsOwn(o1, d.appId), c.point) : "another app is in front";
+      if (excuse) return { hit: false, note: excuse };
       return { hit: unchanged(dhash(o1.png), stateSig(o1.nodes), dhash(o2.png), stateSig(o2.nodes)) };
     }
     case "a11y": {
@@ -767,16 +827,18 @@ async function checkAgain(c: Candidate, d: LoopDeps, seen: { walk: WalkStep[]; l
       await sleep(2000);
       const o = await a.observe();
       if (!o.nodes) return { hit: false, note: "no tree on replay" };
-      const again = screenA11y(o, d.appId, c.screen.name, 25).some((f) => a11yKey(f.detail) === c.key);
+      const again = screenA11y(o, d.appId, c.screen.name, 25).some((f) => (c.group ? sameGroup(f.group, c.group) : a11yKey(f.detail) === c.key));
       return { hit: again };
     }
     case "visual": {
       if (!d.judge) return { hit: false, note: "no judge configured" };
       await sleep(800);
       const o = await a.observe();
-      const v = await judgeVisual(d.judge, o.png, { language: d.language, disabled: d.disabledVisual, facts: { keyboard: o.keyboard } });
+      if (!ownLook(o, d.appId)) return { hit: false, note: "another app is in front" };
+      const v = await judgeVisual(d.judge, o.png, judgeOptions(d, o, stub));
       const hit = c.visualClass ? v.issues.some((i) => i.cls === c.visualClass) : v.issues.length > 0;
-      return { hit, note: v.issues.map((i) => i.cls).join(", ") || "judge saw nothing" };
+      const first = visualGroups(v.issues)[0];
+      return { hit, ...(hit && first ? { named: first } : {}), note: v.issues.map((i) => i.cls).join(", ") || "judge saw nothing" };
     }
     case "goal": {
       // The agent's own "wrong result" reports have no success criterion to
@@ -784,8 +846,8 @@ async function checkAgain(c: Candidate, d: LoopDeps, seen: { walk: WalkStep[]; l
       if (!d.judge || !c.goal) return { hit: false, note: c.goal ? "no judge configured" : "no success criterion to check" };
       await sleep(800);
       const now = await a.observe();
-      const o = seen?.last && leftApp(now.foreground, d.appId) ? seen.last : now;
-      const g = await judgeGoal(d.judge, o.png, c.goal.goal, c.goal.success, o.nodes, seen ? walkText(seen.walk) : "");
+      const o = seen?.last && !ownLook(now, d.appId) ? seen.last : now;
+      const g = await judgeGoal(d.judge, o.png, c.goal.goal, c.goal.success, o.nodes, seen ? walkText(seen.walk) : "", { stubClips: stub });
       return { hit: g.met === false, note: g.reason };
     }
     default:

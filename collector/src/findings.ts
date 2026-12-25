@@ -8,7 +8,8 @@
  * contract). This module is everything the collector does with one after that:
  *
  *   store        upsert on the fingerprint, so the fifth night that finds the
- *                same crash raises a count instead of a fifth report (T2)
+ *                same crash raises a count instead of a fifth report (T2); a
+ *                finding stored under an earlier fingerprint is still found
  *   verdict      a person's real / duplicate / not a bug / agent's mistake (T4),
  *                and fixed, which only follows real; every one kept in a history
  *   regressions  a real finding's replay flow kept as a candidate test, made
@@ -77,6 +78,8 @@ const SHA = /^[a-f0-9]{64}$/;
 export const LIMITS = {
   id: 200,
   fingerprint: 256,
+  /** Earlier fingerprints a sighting may name; the workload sends at most 400 (MAX_FORMER). */
+  previous: 500,
   title: 300,
   detail: 8_000,
   screen: 300,
@@ -150,6 +153,12 @@ export function validateFinding(body: unknown): { ok: true; finding: ExploreFind
     if ((b[key] as string).length > max) return bad(`${key} is longer than ${max} characters`);
   }
 
+  const was = b.previous_fingerprints;
+  if (was !== undefined && was !== null) {
+    if (!Array.isArray(was) || !was.every((s) => typeof s === "string" && s.trim() !== "" && s.length <= LIMITS.fingerprint))
+      return bad(`previous_fingerprints must be an array of non-empty strings of at most ${LIMITS.fingerprint} characters`);
+    if (was.length > LIMITS.previous) return bad(`previous_fingerprints has more than ${LIMITS.previous} entries`);
+  }
   if (b.subclass !== undefined && b.subclass !== null && (typeof b.subclass !== "string" || !/^[a-z_]{1,40}$/.test(b.subclass)))
     return bad("subclass must be a short lowercase name like overlap or raw_error");
   if (!CHECK_NAMES.includes(b.check as CheckName))
@@ -199,6 +208,7 @@ export function validateFinding(body: unknown): { ok: true; finding: ExploreFind
   const a = b.artifacts as Record<string, string | undefined>;
   const finding: ExploreFinding = {
     fingerprint: b.fingerprint as string,
+    ...(Array.isArray(was) && was.length ? { previous_fingerprints: was as string[] } : {}),
     app: b.app as string,
     build: b.build as string,
     platform: b.platform as string,
@@ -412,6 +422,49 @@ export function issueOptions(): IssueOptions {
   };
 }
 
+/**
+ * The stored finding a sighting belongs to.
+ *
+ * Its own fingerprint decides first, then the ones a stored finding has since
+ * been known by, then the ones the sighting says it had before. Several old
+ * findings can turn out to be one: a real one wins, then any a person has ruled
+ * on, then the oldest, and a duplicate stands for the finding it duplicates.
+ */
+function findStored(f: ExploreFinding): Row | undefined {
+  const own = db.prepare("SELECT * FROM findings WHERE fingerprint = ?").get(f.fingerprint) as Row | undefined;
+  if (own) return own;
+  const known = db.prepare("SELECT finding_id FROM finding_fingerprints WHERE fingerprint = ?").get(f.fingerprint) as { finding_id: number } | undefined;
+  const row = known && getRow(known.finding_id);
+  if (row) return originalOf(row);
+
+  const was = f.previous_fingerprints ?? [];
+  if (!was.length) return undefined;
+  const marks = was.map(() => "?").join(",");
+  const rows = db
+    .prepare(
+      `SELECT * FROM findings WHERE app = ? AND check_name = ?
+         AND (fingerprint IN (${marks}) OR id IN (SELECT finding_id FROM finding_fingerprints WHERE fingerprint IN (${marks})))
+       ORDER BY id`,
+    )
+    .all(f.app, f.check, ...was, ...was) as Row[];
+  const roots = rows.map(originalOf);
+  const rank = (r: Row) => (r.verdict === "real" ? 0 : r.verdict === "fixed" ? 1 : r.verdict ? 2 : 3);
+  const best = roots.sort((a, b) => rank(a) - rank(b) || a.id - b.id)[0];
+  if (best) db.prepare("INSERT OR REPLACE INTO finding_fingerprints (fingerprint, finding_id) VALUES (?, ?)").run(f.fingerprint, best.id);
+  return best;
+}
+
+/** The finding a duplicate stands for, or the finding itself. */
+function originalOf(row: Row): Row {
+  let r = row;
+  for (let hops = 0; r.verdict === "duplicate" && r.duplicate_of !== null && hops < 20; hops++) {
+    const up = getRow(r.duplicate_of);
+    if (!up) break;
+    r = up;
+  }
+  return r;
+}
+
 export type StoreOutcome = { finding: FindingView; isNew: boolean; issue: IssueRecord | null };
 
 /**
@@ -428,7 +481,7 @@ export type StoreOutcome = { finding: FindingView; isNew: boolean; issue: IssueR
  * again is still not a bug, which is the whole reason duplicates merge.
  */
 export const storeFinding = db.transaction((f: ExploreFinding, opts: IssueOptions): StoreOutcome => {
-  const existing = db.prepare("SELECT * FROM findings WHERE fingerprint = ?").get(f.fingerprint) as Row | undefined;
+  const existing = findStored(f);
   let id: number;
   if (!existing) {
     const info = db
@@ -723,13 +776,9 @@ export const setVerdict = db.transaction((
   let target: number | null = null;
   if (verdict === "duplicate") {
     if (duplicateOf === null) return { ok: false, status: 400, error: "a duplicate needs duplicate_of: the id it duplicates" };
-    let t = getRow(duplicateOf);
-    if (!t) return { ok: false, status: 400, error: `duplicate_of ${duplicateOf} is not a finding` };
-    for (let hops = 0; t.verdict === "duplicate" && t.duplicate_of !== null && hops < 20; hops++) {
-      const up = getRow(t.duplicate_of);
-      if (!up) break;
-      t = up;
-    }
+    const named = getRow(duplicateOf);
+    if (!named) return { ok: false, status: 400, error: `duplicate_of ${duplicateOf} is not a finding` };
+    const t = originalOf(named);
     if (t.id === id) return { ok: false, status: 400, error: "a finding cannot be a duplicate of itself" };
     target = t.id;
   }

@@ -35,8 +35,9 @@ import type { Job, Target, WorkloadCtx } from "../types.js";
 import { HostNotReadyError } from "./actuators/apple.js";
 import { actuatorFor } from "./actuators/index.js";
 import { conditionsFor, parseConditions, type Condition } from "./conditions.js";
+import { identity, type ScreenIds } from "./identity.js";
 import { toJpeg } from "./image.js";
-import { confirm, fingerprint, runMission, type Candidate, type Confirmed, type LoopDeps, type MissionResult } from "./loop.js";
+import { confirm, runMission, type Candidate, type Confirmed, type LoopDeps, type MissionResult } from "./loop.js";
 import { changedFiles, changedWords, loadMissions, orderMissions } from "./missions.js";
 import type { ModelConfig } from "./model.js";
 import { replayThrough, toMaestro } from "./replay.js";
@@ -166,11 +167,11 @@ const SEVERITY: Record<Candidate["severity"], number> = { high: 0, medium: 1, lo
 const SOURCE: Record<Candidate["source"], number> = { oracle: 0, judge: 1, agent: 2 };
 
 /** Which candidates get the replay budget: worst first, oracle before judge before agent, one per fingerprint. */
-export function pickCandidates(cs: Candidate[], app: string, surface: string, limit: number): { c: Candidate; fp: string }[] {
+export function pickCandidates(cs: Candidate[], app: string, surface: string, limit: number, map?: ScreenIds): { c: Candidate; fp: string }[] {
   const seen = new Set<string>();
   const out: { c: Candidate; fp: string }[] = [];
   for (const c of [...cs].sort((a, b) => SEVERITY[a.severity] - SEVERITY[b.severity] || SOURCE[a.source] - SOURCE[b.source] || a.step - b.step)) {
-    const fp = fingerprint(app, surface, c.screen.id, c.check, c.key);
+    const { fp } = identity(c, app, surface, map);
     if (seen.has(fp)) continue;
     seen.add(fp);
     out.push({ c, fp });
@@ -414,7 +415,7 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
         ];
         const deps: LoopDeps = {
           actuator, appId: p.app_id, appName, appFile, model, judge, map, runDir, night: job.job_id,
-          log: (msg) => ctx.log(`[${t.id}] ${msg}`), disabledVisual: disabled.visual, disabledChecks: disabled.checks, language: cond.language, hints,
+          log: (msg) => ctx.log(`[${t.id}] ${msg}`), disabledVisual: disabled.visual, disabledChecks: disabled.checks, language: cond.language, condition: condName, hints,
           setupEnv, canRunFlows: t.platform === "android" || t.kind === "simulator", deadline,
           backgroundAt: cond.backgroundAt, rewarm,
           ...(cond.verify ? { verifyCondition: () => cond.verify!(p.app_id) } : {}),
@@ -476,18 +477,24 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
           if (p.bench) return;
 
           // --- confirm and file ---------------------------------------------------
-          const picked = pickCandidates(result.candidates, appKey, surface, p.confirm_per_mission ?? 6);
-          for (const { c, fp } of picked) {
+          const picked = pickCandidates(result.candidates, appKey, surface, p.confirm_per_mission ?? 6, map);
+          const filed = new Set<string>();
+          for (const { c } of picked) {
             if (Date.now() > deadline - 2 * 60_000) break;
             const conf = await confirm(c, result, deps, p.replay_attempts ?? 2);
             await ctx.postBeacon(job.job_id, t.id, { mission: m.id, replayed: c.check }).catch(() => {});
             if (!fileable(conf)) { totals.notReproduced++; continue; }
+            // After the replay, which gives an agent's lead the judge's class:
+            // it can be a finding this mission has already filed.
+            const { fp, was } = identity(conf, appKey, surface, map);
+            if (filed.has(fp)) continue;
+            filed.add(fp);
             if (newFiled >= newCap) { ctx.log(`[${t.id}] finding cap (${newCap}) reached; ${c.title} not filed tonight`); continue; }
 
             let previously: string | null = null;
             if (previousFile && conf.reproduced > 0) previously = await onPreviousBuild(actuator, conf, result, deps, previousFile);
 
-            const f = await buildFinding(conf, fp, result, runDir, names, { job, t, appKey, condName, previously, mission });
+            const f = await buildFinding(conf, { fp, was }, result, runDir, names, { job, t, appKey, condName, previously, mission });
             const posted = await postFinding(f);
             if (posted.error) { ctx.log(`[${t.id}] could not file "${f.title}": ${posted.error}`); continue; }
             totals.findings++;
@@ -562,7 +569,7 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
   }
 
   async function buildFinding(
-    c: Confirmed, fp: string, r: MissionResult, runDir: string, names: Map<string, string>,
+    c: Confirmed, { fp, was }: { fp: string; was: string[] }, r: MissionResult, runDir: string, names: Map<string, string>,
     o: { job: Job; t: Target; appKey: string; condName: string; previously: string | null; mission: Mission },
   ): Promise<ExploreFinding> {
     const dir = path.join(runDir, `finding-${fp.slice(0, 8)}`);
@@ -610,6 +617,7 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
     const condition = o.condName === "baseline" ? "" : ` Condition: ${o.condName}.`;
     return {
       fingerprint: fp,
+      ...(was.length ? { previous_fingerprints: was } : {}),
       app: o.appKey,
       build: o.job.app?.build ?? "installed",
       platform: o.t.platform,
