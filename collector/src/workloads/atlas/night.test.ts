@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 import { runLogged, treeOf } from "../../atlas.js";
 import {
-  decide, loadNight, MAX_ATTEMPTS, newestRuntime, newestTesterBuild, nightBuild, noteAttempt, pictureName, prune, publish,
+  decide, loadNight, MAX_ATTEMPTS, midnightWait, newestRuntime, newestTesterBuild, nightBuild, noteAttempt, pictureName, prune, publish,
   readState, sameScreen, type NightApp,
 } from "../../atlas-night.js";
 
@@ -55,6 +55,10 @@ export async function runAtlasNightChecks(check: Check): Promise<void> {
   check("a night build whose file is gone is no build", nightBuild(path.join(tmp, "builds"), "tv") === null);
   writeFileSync(path.join(tmp, "builds", "tv-0123456789.zip"), "zip");
   check("a night build carries its commit and file", nightBuild(path.join(tmp, "builds"), "tv")?.commit === "0123456789");
+
+  // One set shows one day.
+  check("a walk that would run past midnight waits until just after it", midnightWait(new Date(2026, 11, 24, 23, 53, 30), 30) === 420);
+  check("a walk that ends before midnight, or starts after it, does not wait", midnightWait(new Date(2026, 11, 24, 23, 20), 30) === 0 && midnightWait(new Date(2026, 11, 25, 0, 0, 30), 30) === 0);
 
   // Once per build.
   const root = path.join(tmp, "atlas");

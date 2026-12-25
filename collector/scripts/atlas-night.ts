@@ -16,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { capturePlatform, stopWalk, loadRecipe, normalizeShots, type AtlasEntry } from "../src/atlas.js";
 import {
-  decide, home, loadNight, localDate, newestRuntime, newestTesterBuild, nightBuild, noteAttempt, prune, publish,
+  decide, home, loadNight, localDate, midnightWait, newestRuntime, newestTesterBuild, nightBuild, noteAttempt, prune, publish,
   readState, sameScreen, type Build, type NightApp, type NightConfig,
 } from "../src/atlas-night.js";
 
@@ -162,7 +162,11 @@ async function main(): Promise<number> {
   const only = flag("app");
   if (only && !cfg.apps.some((a) => a.folder === only)) { console.error(`no app ${only} in the config`); return 2; }
   let failed = 0;
-  for (const a of cfg.apps.filter((x) => !only || x.folder === only)) {
+  const wait = (a: NightApp) => (a.walk ? midnightWait(new Date(), a.minutes) : 0);
+  // A walk that has to wait for midnight goes last, so the others use that time.
+  const waits = new Map(cfg.apps.map((a) => [a.folder, wait(a) > 0]));
+  const apps = cfg.apps.filter((x) => !only || x.folder === only).sort((x, y) => Number(waits.get(x.folder)) - Number(waits.get(y.folder)));
+  for (const a of apps) {
     let build: Build | null;
     try { build = newest(a); } catch (e) { log(`${a.folder}: could not read its builds: ${(e as Error).message}`); continue; }
     const d = decide(build, readState(cfg.root)[a.folder]);
@@ -173,6 +177,8 @@ async function main(): Promise<number> {
     if (free < cfg.min_free_gb) { log(`${a.folder}: skipped, ${free.toFixed(0)} GB free and it wants ${cfg.min_free_gb}`); continue; }
     log(`${a.folder}: ${d.why}${build.commit ? ` at ${build.commit.slice(0, 10)}` : ""}`);
     if (dry) continue;
+    const s = wait(a);
+    if (s) { log(`${a.folder}: waits ${Math.ceil(s / 60)} min, so its screens are not taken across midnight`); await sleep(s); }
 
     const started = new Date();
     const date = localDate(started);
