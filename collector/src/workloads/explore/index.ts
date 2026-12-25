@@ -89,6 +89,12 @@ type Params = {
   replay_attempts?: number;
   /** Candidates replayed per mission, most severe first. Default 6. */
   confirm_per_mission?: number;
+  /**
+   * Replay only candidates of these checks. A job that files nothing
+   * (findings_per_night 0) but needs to know whether a goal verdict holds
+   * asks for ["goal"], and spends no device time on the rest.
+   */
+  confirm_checks?: string[];
   conditions?: string[];
   changed?: { repo?: string; since?: string; files?: string[] };
   previous_app?: { sha256: string; build?: string };
@@ -465,24 +471,37 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
           const runShas = {
             trajectory: await ctx.uploadArtifact(path.join(runDir, "trajectory.json"), `explore-run-${job.job_id}-${m.id}.json`).catch(() => undefined),
             sheet: await ctx.uploadArtifact(path.join(runDir, "sheet.html"), `explore-run-${job.job_id}-${m.id}.html`).catch(() => undefined),
+            // The full-size screenshot the goal judge read. The sheet has only
+            // thumbnails, taken before each step, so without this nobody could
+            // check a goal verdict against what the judge saw. Not for a
+            // mission that was cut off: it ended where the outage left it.
+            final: !result.cutOff && existsSync(path.join(runDir, "shots", "final.png"))
+              ? await ctx.uploadArtifact(path.join(runDir, "shots", "final.png"), `explore-run-${job.job_id}-${m.id}-final.png`).catch(() => undefined)
+              : undefined,
           };
-          missionLog.push({
+          const row: Record<string, unknown> = {
             id: m.id, condition: condName, steps: result.stats.steps, ended_by: result.stats.endedBy,
             screens: result.stats.screensThisRun, new_screens: result.stats.newScreensEver, candidates: result.candidates.length,
             misses: result.stats.misses, refused: result.stats.refusedByClass, goal: result.goal, bench: result.bench, answer: result.answer?.slice(0, 300),
             ...(result.cutOff ? { cut_off: result.cutOff } : {}),
+            ...(result.stats.crashes ? { crashes: result.stats.crashes } : {}),
             artifacts: runShas,
-          });
+          };
+          missionLog.push(row);
 
           if (p.bench) return;
 
           // --- confirm and file ---------------------------------------------------
-          const picked = pickCandidates(result.candidates, appKey, surface, p.confirm_per_mission ?? 6, map);
+          const wanted = p.confirm_checks ? result.candidates.filter((c) => p.confirm_checks!.includes(c.check)) : result.candidates;
+          const picked = pickCandidates(wanted, appKey, surface, p.confirm_per_mission ?? 6, map);
           const filed = new Set<string>();
           for (const { c } of picked) {
             if (Date.now() > deadline - 2 * 60_000) break;
             const conf = await confirm(c, result, deps, p.replay_attempts ?? 2);
             await ctx.postBeacon(job.job_id, t.id, { mission: m.id, replayed: c.check }).catch(() => {});
+            // Only the judge's own verdict on the goal: an agent's "wrong
+            // result" shares the check and has no criterion to ask about again.
+            if (c.check === "goal" && c.goal) row.goal_replays = { attempts: conf.attempts, reproduced: conf.reproduced };
             if (!fileable(conf)) { totals.notReproduced++; continue; }
             // After the replay, which gives an agent's lead the judge's class:
             // it can be a finding this mission has already filed.
