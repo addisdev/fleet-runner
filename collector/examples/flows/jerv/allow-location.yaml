@@ -1,0 +1,14 @@
+# Jerv: location allowed, for the explore cards that start a ride.
+#
+# Without it a ride card spends its steps on Android's own location dialog, which is drawn by the system in the
+# device's language and is not Jerv's to fix (2026-12-25: 19 of a card's 26 steps, and the ride never began).
+#
+# The harness runs this AFTER it has reset the app and launched it, so the flow must not restart it: `stopApp: false`.
+# It leaves the app where it opened, on its first-run tour.
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      location: allow
+      notifications: allow

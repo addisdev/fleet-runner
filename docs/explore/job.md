@@ -230,8 +230,9 @@ the harness's night queue runs `scripts/explore-night.ts` from the manifests in
 
 | Night job | Priority | Spec |
 |---|---|---|
-| `fleet-explore-builds` | 19 | none: `deploy/explore/nightly-builds.sh` builds GreenFolio iOS and Dozehound tvOS from `origin/develop` and uploads them |
-| `fleet-explore` | 20 | `explore-garden-ultra.json`, the bug garden on the Android emulator |
+| `fleet-explore-builds` | 19 | none: `deploy/explore/nightly-builds.sh` builds GreenFolio iOS, Dozehound tvOS, Jerv Android and Aliquant Android from `origin/develop` and uploads them |
+| `fleet-explore` | 20 | `explore-garden-ultra.json`, the bug garden on the Android emulator, on Sundays |
+| `fleet-explore-android` | 21 | `explore-jerv-android-ultra.json` and `explore-aliquant-android-ultra.json`, 35 minutes each on the Android emulator, Monday to Saturday in the time the bug garden used to take. Both builds can reach no backend and use no account |
 | `fleet-explore-tv` | 85 | `explore-dozehound-tvos-ultra.json` and the two tvOS bench specs, on a tvOS simulator |
 | `fleet-explore-homelake` | 81 | `explore-homelake-android-ultra.json`, the HomeLake `.dev` debug build (uploaded by HomeLake's own `phone-first-run` night at 80) on the Android emulator, 100 minutes at most |
 | `fleet-explore-apple` | 86 | `explore-greenfolio-ios-ultra.json`, on an iOS simulator |
@@ -250,8 +251,8 @@ queue's, outside this repository: on 10-14 `fleet-explore-builds` and
 `explore-night.ts` controls is what happens **once admitted**, and it checks
 the cheap things first:
 
-1. **Is there a build to test?** With `--fresh-build` (the Apple and TV
-   nights), each spec asking for `"sha256": "latest"` needs a build the brain
+1. **Is there a build to test?** With `--fresh-build` (the Apple, TV
+   and Android app nights), each spec asking for `"sha256": "latest"` needs a build the brain
    shows as published tonight (since noon of the night's date).
    `nightly-builds.sh` uploads an unchanged build again for exactly this. If
    there is none, the job is posted to the brain as a skip, `skipped: no

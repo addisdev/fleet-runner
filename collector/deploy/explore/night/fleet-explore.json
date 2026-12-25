@@ -10,7 +10,7 @@
   "needs_gb": 35,
   "unloads_shelf": false,
   "max_minutes": 150,
-  "nights": "daily",
+  "nights": "sun",
   "wait_minutes": 120,
   "gateway_key": "fleet"
 }

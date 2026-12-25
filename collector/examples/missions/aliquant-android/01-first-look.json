@@ -1,0 +1,12 @@
+{
+  "id": "aliquant-first-look",
+  "app": "aliquant-android",
+  "title": "What is this app?",
+  "persona": "Someone who just installed Aliquant because a friend mentioned it, has made no account, and will not type in real money before seeing what the app does.",
+  "goal": "Read the first screens, then open the example household with See an example. Read Home from top to bottom, then visit Buckets, Accounts and Spending, opening one thing on each and going back. At the end leave the example with Leave. Do not make an account.",
+  "success": "Each tab showed the made-up household's numbers with the example banner above them, and leaving the example led back to the first screen.",
+  "budget": { "steps": 55, "minutes": 25 },
+  "surfaces": ["touch"],
+  "screens": ["WelcomeScreen", "HomeScreen", "BucketsScreen", "AccountsScreen", "SpendingScreen"],
+  "block": ["\\bcreate (an |your )?account\\b", "\\bconnect a bank\\b", "\\bbank sync\\b", "\\bshare\\b", "\\bsend\\b", "\\breport a problem\\b", "\\bfeedback\\b"]
+}
