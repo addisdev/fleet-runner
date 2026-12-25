@@ -37,6 +37,7 @@ import { runFindingsChecks } from "../src/findings.test.js";
 import { runRegressionChecks } from "../src/workloads/regressions.test.js";
 import { runFlowChecks } from "../src/workloads/flows.test.js";
 import { runDeviceChecks } from "../src/workloads/device.test.js";
+import { runBuildCheckChecks } from "../src/workloads/build-check/build-check.test.js";
 import { referenceDigest } from "./conformance.js";
 import { redact, keychainPassword } from "../src/secrets.js";
 
@@ -3129,6 +3130,7 @@ await runRegressionChecks(check);
 // upload names, and runFlow against a fake Maestro.
 await runFlowChecks(check);
 runDeviceChecks(check);
+runBuildCheckChecks(check);
 
 // --- night-QA findings, over HTTP ---
 //

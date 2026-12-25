@@ -208,12 +208,21 @@ export type AndroidActuatorOptions = {
   /** "dpad" for a TV. Default: decided from the device (leanback feature). */
   surface?: "touch" | "dpad";
   log?: (msg: string) => void;
+  /**
+   * What to do about an app that refuses screenshots (FLAG_SECURE), for which
+   * screencap answers with nothing at all. Default: throw, because an explorer
+   * without a picture has nothing to show its model. With this, `observe`
+   * returns an empty `png` and the tree, which is enough to tell a screen that
+   * drew from one that did not.
+   */
+  pictureOptional?: boolean;
 };
 
 export class AndroidActuator implements Actuator {
   readonly target: Target;
   caps: ActuatorCaps;
   private log: (m: string) => void;
+  private pictureOptional: boolean;
   private crashBaseline: number | null = null;
   private anrBaseline: number | null = null;
   private appId: string | null = null;
@@ -221,6 +230,7 @@ export class AndroidActuator implements Actuator {
   constructor(target: Target, opts: AndroidActuatorOptions = {}) {
     this.target = target;
     this.log = opts.log ?? (() => {});
+    this.pictureOptional = opts.pictureOptional ?? false;
     this.caps = AndroidActuator.capsFor(opts.surface ?? "touch");
   }
 
@@ -319,7 +329,7 @@ export class AndroidActuator implements Actuator {
       this.tree().then((n) => ({ nodes: n, error: null }), (e: Error) => ({ nodes: null, error: e })),
     ]);
     const png = shot.stdout;
-    const size = pngSize(png);
+    const size = pngSize(png) ?? (this.pictureOptional && png.length === 0 ? await this.screenSize() : null);
     if (!size) throw new Error(`screencap returned ${png.length} bytes that are not a PNG`);
 
     const nodes: A11yNode[] | null = treeResult.nodes;
