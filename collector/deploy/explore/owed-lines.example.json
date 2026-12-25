@@ -1,0 +1,39 @@
+{
+  "lab_url": "http://lab.example:8787",
+  "first_run_days": 3,
+  "max_lines": 6,
+  "max_tries": 3,
+  "steps": 25,
+  "minutes_per_line": 14,
+  "model": { "model": "pilot" },
+  "judge": { "model": "judge" },
+  "device": {
+    "id": "EXAMPLE0SERIAL",
+    "name": "Example Phone 8",
+    "platform": "android",
+    "reservation": "example-label",
+    "executor": "example-mac-phone"
+  },
+  "apps": [
+    {
+      "key": "garden",
+      "name": "Garden",
+      "repo": "example-org/garden",
+      "base": "develop",
+      "authors": ["example-dev"],
+      "app_id": "com.example.garden.debug",
+      "artifact": "garden-android",
+      "setup_flow": "garden/enter-example.yaml",
+      "block": ["\\breset garden\\b"]
+    },
+    {
+      "key": "kitchen",
+      "name": "Kitchen",
+      "repo": "example-org/kitchen",
+      "base": "main",
+      "authors": ["example-dev", "example-friend"],
+      "app_id": "com.example.kitchen.dev",
+      "artifact": "kitchen-android-dev"
+    }
+  ]
+}

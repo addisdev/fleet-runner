@@ -30,6 +30,7 @@ And the weekly mission bench:
 | `findings_per_night` | 5 | New findings filed per app per night (0 to 50) |
 | `replay_attempts` | 2 | Clean-install replays per candidate (1 to 5) |
 | `confirm_per_mission` | 6 | Candidates replayed per mission, worst first |
+| `confirm_checks` | every check | Replay only candidates of these checks, e.g. `["goal"]` |
 | `conditions` | `["baseline"]` | Rotated across the night's missions; see [below](#conditions) |
 | `changed` | | `{repo, since}` reads `git log` (`since` is a sha or a git date, default `24 hours ago`); `{files: [...]}` takes a list. Puts matching cards first |
 | `previous_app` | | `{sha256, build?}` of the previous build; each reproduced finding is replayed on it too |
@@ -158,6 +159,10 @@ with no tool call), whose end state is the agent's failure, not the app's; as
 a bench card that one still counts as failed. A failed job's own error is the failing device's reason, not
 "see their rows".
 
+Two more fields appear only when they apply: `crashes`, how many times the app
+crashed, and `goal_replays`, `{attempts, reproduced}`: how often a goal verdict
+of "not met" came back when the walk was replayed from a clean install.
+
 **A model unloaded mid-night is loaded again.** When the model server answers
 that it has no model by that name (`Invalid model identifier`, `Model is
 unloaded.`), the workload runs the night command's warm-up again (it is handed
@@ -195,6 +200,7 @@ which is why the note is there and not in a field nothing reads.
 |---|---|
 | `explore-run-<job>-<mission>.json` | The mission's full trajectory: every step's calls, actions, refusals, checks, model latency and tokens |
 | `explore-run-<job>-<mission>.html` | A contact sheet of every step, self-contained |
+| `explore-run-<job>-<mission>-final.png` | The final screen at full size: the picture the judge read. Not for a mission that was cut off |
 | `explore-run-<job>-<device>-missions.json` | The per-mission summary |
 | `explore-finding-<fp>.png` | The screenshot when the finding happened |
 | `explore-finding-<fp>.html` | A contact sheet of the twelve steps that led there |

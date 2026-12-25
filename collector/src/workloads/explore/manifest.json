@@ -71,6 +71,13 @@
         "type": "integer",
         "description": "Candidates replayed per mission, worst first. Default 6."
       },
+      "confirm_checks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Replay only candidates of these checks, e.g. [\"goal\"]. Default every check."
+      },
       "conditions": {
         "type": "array",
         "items": {
