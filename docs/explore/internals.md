@@ -18,6 +18,7 @@ collector/src/workloads/explore/
   replay.ts         Maestro flows from a trajectory; replay through the actuator
   replay-tvloop.ts  tvloop flows, for a Roku
   report.ts         steps in words, contact sheets
+  owed.ts           what pull requests owe a real phone: reading the lines, the card, the answer
   image.ts          shrinking, the picture hash, blank detection, JPEG for the live view
   actuators/        android.ts, apple.ts, roku.ts and the factory in index.ts
   explore.test.ts   offline checks, including a whole mission on a fake device
@@ -31,11 +32,12 @@ collector/scripts/explore-bench/                 pointing, steptime, image-size,
 collector/scripts/explore-apple-check.ts         FleetDriver end to end on a simulator
 collector/scripts/explore-tv-check.ts            the TV actuators end to end
 collector/scripts/explore-night.ts               ultra's night-queue command: devices, tunnel, one job
+collector/scripts/owed-lines.ts                  the night that tries and answers owed lines
 collector/examples/missions/                     mission cards
 collector/examples/jobs/explore-*-ultra.json     the specs ultra's nights run
 collector/deploy/explore/                        gateway names, Holo4 fetch, night-devices.sh
 collector/deploy/explore/nightly-builds.sh       tonight's iOS and tvOS builds from origin/develop
-collector/deploy/explore/night/                  the four night-queue manifests and their priorities
+collector/deploy/explore/night/                  the night-queue manifests and their priorities
 ```
 
 ## The contract

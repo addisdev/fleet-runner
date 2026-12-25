@@ -182,6 +182,10 @@ step("every workload has an icon");
 step("example job specs validate");
 if (!(await run(process.execPath, [TSX, "scripts/check-examples.ts"]))) failed = true;
 
+// Nothing reaches GitHub, a phone or a model: all three are fakes.
+step("owed lines: a pull request's words to one answer, with a picture");
+if (!(await run(process.execPath, [TSX, "scripts/check-owed-lines.ts"]))) failed = true;
+
 step("metric names match the schema");
 if (!(await run(process.execPath, [TSX, "scripts/check-metrics.ts"]))) failed = true;
 
