@@ -28,6 +28,7 @@ type Loader = () => Promise<{ run?: unknown }>;
 
 export const BUNDLED: Record<string, Loader> = {
   atlas: () => import("./atlas/index.js"),
+  "build-check": () => import("./build-check/index.js"),
   enrol: () => import("./enrol/index.js"),
   explore: () => import("./explore/index.js"),
   "cold-start": () => import("./cold-start/index.js"),

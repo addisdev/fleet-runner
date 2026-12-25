@@ -151,6 +151,57 @@ not resolve build names — the collector owns publish ordering, and a workload
 guessing which artifact "1.4.0" meant could pick a different one than the
 dashboard shows.
 
+## `build-check`
+
+Is this tester build fit to hand to a person? The first two minutes a person
+would spend with it on their own phone, spent by a phone on the shelf instead:
+does it install over the build before it, does it open, does each main tab open,
+and does all of that hold at the largest text size.
+
+```json
+{ "schema": 1, "job_id": "check-1", "workload": "build-check", "executor": "host",
+  "app": { "name": "app-android", "platform": "android", "build": "1.4.0-52", "sha256": "<the build>" },
+  "params": { "app_id": "com.example.app", "previous_sha256": "<the build before it>" },
+  "targets": { "device_id": "<a phone>", "exclusive": true } }
+```
+
+**From Google Play.** A build on a Play testing track is taken from Play, on the
+phone, the way a tester takes it: the app's page, Update, and a wait for the
+version to change. Name the build instead of an artifact:
+
+```json
+{ "schema": 1, "job_id": "check-2", "workload": "build-check", "executor": "host",
+  "params": { "app_id": "com.example.app", "app_name": "Example", "install_from": "play", "version_code": 52 },
+  "targets": { "device_id": "<a phone>", "exclusive": true } }
+```
+
+`app_name` is how the app's title starts there; Install and Update are pressed only
+under it, because a Play page also sells other apps.
+
+The phone's Google account has to be among the app's testers. For an app with
+Play's automatic protection this is the only way in: such an app refuses to open
+unless Play installed it, and a job that sideloads one is skipped and says so.
+
+There is no flow to write and no model to ask. The tabs are read from the bar
+along the bottom of the screen (or named with `params.tabs`), and every answer
+comes from the crash log, the app in front, the picture and the tree. The row's
+error is a sentence: `failed at Journal: it crashed (...)`.
+
+**The app stays installed.** The copy left on the phone is the build the next
+check updates from, with whatever account and records it holds. Sign it in once
+and every later check is made over real data. `previous_sha256` is only for a
+phone that does not have the app yet.
+
+**Read the notes with the pass.** `build_check.notes` says what a passing row
+does not cover: a clean install because there was nothing to update from, or an
+app that was signed out, where nothing could be seen to survive. A locked phone,
+an Android too old for the app and a full disk are `skipped`, never a pass.
+
+An app that refuses screenshots (`FLAG_SECURE`) is checked from the phone's own
+description of the screen instead, and the notes say there are no pictures.
+
+Android only so far.
+
 ## `size-report`
 
 The cheapest workload here. No device, no install, no toolchain: it fetches an

@@ -453,6 +453,7 @@ const WORKLOAD_ICON: Record<string, IconName> = {
   "llm-eval": "judged",
   "size-report": "scale",
   "upgrade-test": "upgrade",
+  "build-check": "upgrade",
   atlas: "visual",
 };
 
