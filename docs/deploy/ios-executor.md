@@ -20,6 +20,7 @@ Copy `deploy/com.addisdev.fleet-executor-ios.plist` to
 | `FLEET_EXECUTOR_NAME` | keep `mac-xcode` to inherit existing job routing, or pick a new name and update the schedules that pin it |
 | `FLEET_URL` | the collector. Loopback via the SSH tunnel if this host also hits the macOS local-network gate; the LAN address otherwise |
 | `FLEET_IOS_PROJECT` | only needed for the generic FleetRunner bundle |
+| `FLEET_DRIVER_PREBUILT` | only on a Mac with no signing identity: [a driver built elsewhere](#a-driver-for-a-real-iphone) |
 
 Then:
 
@@ -113,3 +114,40 @@ Once a host has both, say which you mean:
 `match` is evaluated by the executor as well as at claim time, so it means the
 same thing in both places. Without `device_kind` a job runs on every iOS target
 attached — simulators included.
+
+## A driver for a real iPhone
+
+`explore` and `build-check` drive the screen through FleetDriver, a UI test, and a real
+iPhone runs it only when it is signed for that phone. There are two ways to have one.
+
+**Sign it here.** On a Mac with an Apple Development identity, set `FLEET_APPLE_TEAM_ID`
+to the team id. The driver is built and signed the first time it is needed.
+
+**Bring one from another Mac**, so that this one never holds a certificate. On a Mac that
+can sign:
+
+```bash
+cd runner-ios
+xcodebuild build-for-testing -project FleetRunner.xcodeproj -scheme FleetDriver \
+  -destination 'generic/platform=iOS' -derivedDataPath ~/fleetdriver \
+  -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=<team id> \
+  CODE_SIGNING_REQUIRED=YES "CODE_SIGN_IDENTITY=Apple Development"
+```
+
+Copy `~/fleetdriver/Build/Products` to the same place under a folder on the executor, and
+set `FLEET_DRIVER_PREBUILT` to that folder (the one that holds `Build`). It is used for real
+iPhones only; a simulator's driver needs no signing and is still built on the spot, unless
+the folder holds one of those too.
+
+A signed driver stops working on the day its certificate or its profile runs out, whichever
+is first. That day is in the executor's log each time the driver starts, and after it every
+job says `skipped: the phone's driver was signed until ...`. To read it by hand:
+
+```bash
+R=<folder>/Build/Products/Debug-iphoneos/FleetDriverUITests-Runner.app
+security cms -D -i "$R/embedded.mobileprovision" | plutil -extract ExpirationDate raw -
+(cd "$(mktemp -d)" && codesign -d --extract-certificates=c "$R" && openssl x509 -inform der -in c0 -noout -enddate)
+```
+
+Build it again as well when anything in `runner-ios/FleetDriver/` changes: nothing here can
+tell that a driver from another Mac is an old one.

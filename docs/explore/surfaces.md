@@ -109,8 +109,8 @@ exercises every action, printing timings.
 |---|---|
 | iOS 26.5 simulator | Verified: observe about 310 ms, an action about 0.9 s (typing about 2.7 s) |
 | tvOS 26.5 simulator | Verified: observe about 560 ms (a 4K screenshot is 6 MB), a remote press about 230 ms |
-| iOS 27 simulator | Not usable: XCUITest runners abort on that runtime on this Mac |
-| Physical iPhone or Apple TV | **Never run.** Needs the runner signed (`FLEET_APPLE_TEAM_ID`) and is reached over the CoreDevice tunnel address from `devicectl device info details`. Crash logs are not readable over devicectl, and a reset without a build cannot clear app data |
+| iOS 27.2 simulator | Verified with Xcode 27.2, by `build-check`. An iOS 27.0 runtime aborted XCUITest runners |
+| Physical iPhone or Apple TV | Started by hand on an iPhone; **the actuator has not driven one yet**. Needs a [signed runner](../deploy/ios-executor.md#a-driver-for-a-real-iphone) and is reached over the CoreDevice tunnel address from `devicectl device info details`. Crashes are not counted there: devicectl lists a phone's crash logs (`device info files --domain-type systemCrashLogs`, seen with Xcode 27.2), and nothing reads them yet. A reset without a build cannot clear app data |
 | Crashes on a simulator | The simulator's unified log, filtered for the app |
 
 The same build also gives the executor's `a11y-audit` workload its missing iOS

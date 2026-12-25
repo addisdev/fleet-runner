@@ -13,9 +13,11 @@
 // Everything here is decided from the crash log, the app in front, the picture
 // and the tree, so the same build gets the same answer twice.
 //
-// ## Two ways in
+// ## Three ways in
 //
-// A build in the artifact store is installed over adb. A build on a Google Play
+// A build in the artifact store is installed over adb, or with simctl on a
+// simulator. A build in TestFlight is taken from TestFlight on the phone (see
+// apple.ts, which has everything about iPhones). A build on a Google Play
 // testing track is taken from Play, on the phone, the way a tester takes it:
 // open the app's page, press Update, wait for the version to change. That is
 // not only truer. Play's automatic protection makes an app refuse to open
@@ -48,17 +50,21 @@ import { exec, NoTargetsError } from "../../fleet-client.js";
 import type { A11yNode } from "../../a11y-tree.js";
 import { ADB, ensureAwake, labLaunchArgs } from "../device.js";
 import { AndroidActuator } from "../explore/actuators/android.js";
+import { DriverGoneError, HostNotReadyError } from "../explore/actuators/apple.js";
 import { conditionFor } from "../explore/conditions.js";
 import { isBlank, toJpeg } from "../explore/image.js";
 import type { Actuator, Observation } from "../explore/types.js";
 import type { Job, Target, WorkloadCtx } from "../types.js";
+import { applePhone } from "./apple.js";
+import { Skip, type InstallAnswer, type Phone, type StoreWait, type Tab, type Version } from "./phone.js";
 
 export type Stage = "install-previous" | "before" | "install" | "open" | "tabs" | "large-text" | "done";
 export type Problem = { stage: Stage; screen: string; kind: "crash" | "blank" | "left_app" | "tab_missing" | "data_lost" | "install"; detail: string };
-export type Tab = { label: string; x: number; y: number };
 
 /** Main tabs a bar can hold; more than this in a row is a keyboard or a grid. */
 const MAX_TABS = 6;
+/** How long an app may show its opening picture when nobody knows whether it has tabs. */
+const SPLASH_MS = 8000;
 const PLAY = "com.android.vending";
 const PROTECTED = "this app only opens when Google Play installed it; check it with install_from \"play\"";
 
@@ -162,8 +168,6 @@ export function storePage(nodes: A11yNode[] | null, appName: string): StorePage 
   return { kind: "unread" };
 }
 
-export type InstallAnswer = { kind: "ok" } | { kind: "skip" | "signer" | "fail"; why: string };
-
 /** What `adb install` said, sorted into what it means for the build. */
 export function installAnswer(out: string | null): InstallAnswer {
   if (out === null) return { kind: "ok" };
@@ -200,6 +204,12 @@ export function failureLine(problems: Problem[]): string | undefined {
   return `failed at ${p.screen}: ${p.detail}${more}`.slice(0, 400);
 }
 
+/** "it crashed (NullPointerException)". A simulator's log often says only that it did. */
+export function crashLine(signature: string | undefined): string {
+  if (signature && /^(service has )?crashed\.?$/i.test(signature)) return "it crashed";
+  return `it crashed (${(signature ?? "no message").slice(0, 160)})`;
+}
+
 const NO_PICTURES = "no pictures: this app does not allow screenshots, so its screens were read from the phone's description of them";
 
 /**
@@ -216,28 +226,51 @@ export function emptyScreen(o: Pick<Observation, "png" | "nodes">, appId: string
   return !o.nodes.some((n) => (!n.pkg || n.pkg === appId) && (n.text || n.label).trim() !== "");
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Are the words on these two screens the same size?
+ *
+ * Asked of the first screen at the usual and at the largest text. An app that
+ * draws them alike does not follow the phone's text size, or was never told
+ * about it, and a pass "at the largest text" would claim what nobody saw.
+ */
+export function sameWords(a: A11yNode[] | null, b: A11yNode[] | null, appId: string): boolean {
+  const boxes = (nodes: A11yNode[]) => nodes
+    .filter((n) => n.bounds && n.bounds.h > 0 && (!n.pkg || n.pkg === appId) && (n.text || n.label).trim())
+    .map((n) => `${n.bounds!.w}x${n.bounds!.h}`).join();
+  return a !== null && b !== null && boxes(a) !== "" && boxes(a) === boxes(b);
+}
 
-class Skip extends Error {}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Shots = Record<string, string>;
 
+/** The build a store has to deliver, from the job's params. */
+export function wantedBuild(params: Record<string, unknown>, store: "play" | "testflight"): Version {
+  const text = (k: string) => typeof params[k] === "string" ? (params[k] as string).trim() : "";
+  if (store === "play") {
+    if (typeof params.version_code !== "number") throw new Error("build-check from Play needs params.version_code: the build to wait for");
+    if (!text("app_name")) throw new Error("build-check from Play needs params.app_name: how the app's title starts on Google Play");
+    return { name: "", code: params.version_code };
+  }
+  if (!text("version") || !text("build")) throw new Error("build-check from TestFlight needs params.version and params.build: the build to wait for");
+  if (!text("app_name")) throw new Error("build-check from TestFlight needs params.app_name: the app's name as TestFlight shows it");
+  return { name: text("version"), code: text("build") };
+}
+
 export async function run(job: Job, ctx: WorkloadCtx): Promise<void> {
   const app = job.app;
-  const platform = app?.platform ?? "android";
-  if (platform !== "android") throw new Error(`build-check drives Android only so far, not ${platform}`);
   const params = job.params ?? {};
+  const platform = app?.platform ?? (params.install_from === "testflight" ? "ios" : "android");
+  if (platform !== "android" && platform !== "ios") throw new Error(`build-check drives Android and iPhone, not ${platform}`);
   const appId = typeof params.app_id === "string" ? params.app_id : "";
   if (!appId) throw new Error("build-check needs params.app_id");
-  const fromPlay = params.install_from === "play" || (params.install_from === undefined && !app?.sha256);
-  const wanted = typeof params.version_code === "number" ? params.version_code : null;
-  if (fromPlay && wanted === null) throw new Error("build-check from Play needs params.version_code: the build to wait for");
-  if (fromPlay && (typeof params.app_name !== "string" || params.app_name.trim() === "")) {
-    throw new Error("build-check from Play needs params.app_name: how the app's title starts on Google Play");
-  }
-  if (!fromPlay && !app?.sha256) throw new Error("build-check needs an app ref: the build to check");
-  const label = `${app?.name ?? appId} ${app?.build ?? wanted}`;
-  const previous = !fromPlay && typeof params.previous_sha256 === "string" ? params.previous_sha256 : null;
+  const store = platform === "ios" ? "testflight" : "play";
+  if (params.install_from === (store === "play" ? "testflight" : "play")) throw new Error(`build-check cannot take an ${platform} build from ${params.install_from}`);
+  const fromStore = params.install_from === store || (params.install_from === undefined && !app?.sha256);
+  const wanted = fromStore ? wantedBuild(params, store) : null;
+  if (!fromStore && !app?.sha256) throw new Error("build-check needs an app ref: the build to check");
+  const label = `${app?.name ?? appId} ${app?.build ?? (store === "play" ? wanted!.code : `${wanted!.name}-${wanted!.code}`)}`;
+  const previous = !fromStore && typeof params.previous_sha256 === "string" ? params.previous_sha256 : null;
 
   const targets = await ctx.selectTargets(job, (await ctx.listTargets()).filter((t) => t.platform === platform));
   if (targets.length === 0) throw new NoTargetsError(`no ${platform} targets matched this job`);
@@ -246,9 +279,10 @@ export async function run(job: Job, ctx: WorkloadCtx): Promise<void> {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fleet-build-check-"));
   let allOk = true;
   try {
-    const file = fromPlay ? null : path.join(dir, "new.apk");
+    const ext = platform === "ios" ? "zip" : "apk";
+    const file = fromStore ? null : path.join(dir, `new.${ext}`);
     if (file) await ctx.fetchArtifact(app!.sha256, file);
-    const before = previous ? path.join(dir, "previous.apk") : null;
+    const before = previous ? path.join(dir, `previous.${ext}`) : null;
     if (before) await ctx.fetchArtifact(previous!, before);
 
     for (const target of targets) {
@@ -256,7 +290,10 @@ export async function run(job: Job, ctx: WorkloadCtx): Promise<void> {
         await ctx.postResult({ job_id: job.job_id, device_id: target.id, iter: 0, ok: true, error: "skipped: the phone is held by another job" });
         continue;
       }
-      const row = await checkOne(job, ctx, target, { appId, file, before, dir, wanted, label });
+      const phone = platform === "ios"
+        ? applePhone(target, { appId, appName: String(params.app_name ?? ""), wanted, log: (m) => ctx.log(`[${target.id}] ${m}`) })
+        : androidPhone(target, { appId, appName: String(params.app_name ?? ""), wanted, log: (m) => ctx.log(m) });
+      const row = await checkOne(job, ctx, target, phone, { appId, file, before, dir, label });
       if (!row.ok) allOk = false;
       await ctx.postResult({ job_id: job.job_id, device_id: target.id, iter: 0, ...row });
       ctx.log(`build-check ${label} on ${target.id}: ${row.error ?? "passed"}`);
@@ -268,9 +305,85 @@ export async function run(job: Job, ctx: WorkloadCtx): Promise<void> {
   await ctx.postResult({ job_id: job.job_id, device_id: `host:${ctx.host}`, iter: 0, final: true, ok: allOk });
 }
 
-type Files = { appId: string; /** null: from Google Play */ file: string | null; before: string | null; dir: string; wanted: number | null; label: string };
+/** The Android half: adb, and Google Play on the phone's own screen. */
+function androidPhone(target: Target, o: { appId: string; appName: string; wanted: Version | null; log(m: string): void }): Phone {
+  const adb = (args: string[], timeout = 20_000) => exec(ADB, ["-s", target.id, ...args], { timeout, maxBuffer: 16 * 1024 * 1024 });
+  const hands: Actuator = new AndroidActuator(target, { surface: "touch", pictureOptional: true, log: o.log });
+  const version = async () => parseVersion((await adb(["shell", "dumpsys", "package", o.appId])).stdout);
 
-async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
+  const open = async (launchArgs: string[]): Promise<void> => {
+    await adb(["shell", "am", "force-stop", o.appId]).catch(() => {});
+    await hands.launch(o.appId, [...labLaunchArgs(target.platform), ...launchArgs]);
+  };
+
+  /**
+   * Take the build from Google Play. Returns when the phone holds it.
+   *
+   * The page is opened afresh each time round, because Play keeps the page it
+   * has: a build minutes old shows no Update until it is asked again.
+   */
+  const fromStore = async ({ until, beat, keep }: StoreWait): Promise<void> => {
+    const code = Number(o.wanted!.code);
+    let page: StorePage = { kind: "unread" };
+    let last: Observation | null = null;
+    while (Date.now() < until) {
+      await beat();
+      await adb(["shell", "am", "force-stop", PLAY]).catch(() => {});
+      await adb(["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", `market://details?id=${o.appId}`, PLAY]);
+      for (let i = 0; i < 4; i++) {
+        await sleep(4000);
+        last = await hands.observe();
+        page = last.foreground === PLAY ? storePage(last.nodes, o.appName) : { kind: "unread" };
+        if (page.kind !== "unread") break;
+      }
+      if (page.kind === "absent") break;
+      if (page.kind === "press") await hands.act({ kind: "tap", x: page.x, y: page.y });
+      // Pressed, or already downloading by itself: give it a few minutes.
+      const round = Math.min(until, Date.now() + (page.kind === "press" ? 300_000 : 45_000));
+      while (Date.now() < round) {
+        const v = await version();
+        if (v && v.code >= code) return;
+        await beat();
+        await sleep(5000);
+      }
+    }
+    if (last) await keep("google play", last);
+    throw new Skip(page.kind === "absent"
+      ? "Google Play does not offer this app to the phone's account: add it to the app's internal testers"
+      : page.kind === "press" ? `Google Play did not finish installing build ${code}`
+      : `Google Play has not offered build ${code} to the phone yet`);
+  };
+
+  return {
+    hands, version, open, fromStore,
+    ready: async () => (await ensureAwake(target))?.replace(/^skipped: /, "") ?? null,
+    newer: (a, b) => Number(a.code) > Number(b.code),
+    /** -g grants what the manifest asks for, so a permission dialog is not mistaken for the app being left. */
+    async install(apk) {
+      try {
+        const { stdout } = await adb(["install", "-r", "-g", apk], 300_000);
+        return installAnswer(/\bSuccess\b/.test(stdout) ? null : stdout);
+      } catch (e) {
+        const x = e as Error & { stdout?: string; stderr?: string };
+        return installAnswer(`${x.stdout ?? ""}\n${x.stderr ?? ""}\n${x.message}`);
+      }
+    },
+    uninstall: async () => { await adb(["uninstall", o.appId], 60_000); },
+    tabs: (nodes, size) => bottomTabs(nodes, size, o.appId),
+    putAway: () => hands.act({ kind: "key", key: "back" }),
+    answerPhone: async () => null,
+    gone: async (inFront) => `the app was no longer in front (${inFront} was)`,
+    largest: async (fn) => (await conditionFor("large-text", target)).around(() => fn([])),
+    async leave() {
+      await adb(["shell", "am", "force-stop", o.appId]).catch(() => {});
+      await adb(["shell", "input", "keyevent", "3"]).catch(() => {});
+    },
+  };
+}
+
+type Files = { appId: string; /** null: from the store */ file: string | null; before: string | null; dir: string; label: string };
+
+async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, phone: Phone, f: Files) {
   const params = job.params ?? {};
   const settleMs = (typeof params.settle_s === "number" ? params.settle_s : 20) * 1000;
   const named = Array.isArray(params.tabs) ? params.tabs.map(String) : null;
@@ -279,27 +392,17 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
   const shots: Shots = {};
   const seen: string[] = [];
   let stage: Stage = "install-previous";
-  let from: { name: string; code: number } | null = null;
-  let to: { name: string; code: number } | null = null;
+  let from: Version | null = null;
+  let to: Version | null = null;
   let updated = false;
   let tabsNow = 0;
+  /** The first screen at the usual text size, to hold the largest against. */
+  let usual: Observation | null = null;
 
-  const adb = (args: string[], timeout = 20_000) => exec(ADB, ["-s", target.id, ...args], { timeout, maxBuffer: 16 * 1024 * 1024 });
-  const version = async () => parseVersion((await adb(["shell", "dumpsys", "package", f.appId])).stdout);
-  const hands: Actuator = new AndroidActuator(target, { surface: "touch", pictureOptional: true, log: (m) => ctx.log(m) });
+  const { hands } = phone;
+  const store = target.platform === "android" ? "Google Play" : "TestFlight";
   /** Renews the lease; a check of a slow app outlives a short one. */
   const beat = () => ctx.postBeacon(job.job_id, target.id, {}).catch(() => {});
-
-  /** -g grants what the manifest asks for, so a permission dialog is not mistaken for the app being left. */
-  const install = async (apk: string): Promise<InstallAnswer> => {
-    try {
-      const { stdout } = await adb(["install", "-r", "-g", apk], 300_000);
-      return installAnswer(/\bSuccess\b/.test(stdout) ? null : stdout);
-    } catch (e) {
-      const x = e as Error & { stdout?: string; stderr?: string };
-      return installAnswer(`${x.stdout ?? ""}\n${x.stderr ?? ""}\n${x.message}`);
-    }
-  };
 
   const keep = async (name: string, o: Observation) => {
     if (o.png.length === 0) {
@@ -324,6 +427,19 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
     }
   };
 
+  /** The same, with any question the phone asked over it answered first. */
+  const look = async (): Promise<Observation> => {
+    let o = await settled();
+    for (let i = 0; i < 4 && o.foreground === f.appId; i++) {
+      const said = await phone.answerPhone();
+      if (said === null) break;
+      if (!notes.includes(said)) notes.push(said);
+      await sleep(1500);
+      o = await settled();
+    }
+    return o;
+  };
+
   /** Everything that can be wrong with the screen in front, as at most one problem. */
   const judge = async (screen: string, o: Observation): Promise<Problem | null> => {
     const c = await hands.crashes(f.appId);
@@ -333,56 +449,73 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
         writeFileSync(log, c.excerpt);
         shots.crash_log = await ctx.uploadArtifact(log, `build-check-${f.label.replace(/[^\w.]+/g, "-")}-crash.txt`);
       }
-      return { stage, screen, kind: "crash", detail: `it crashed (${(c.signatures[0] ?? "no message").slice(0, 160)})` };
+      return { stage, screen, kind: "crash", detail: crashLine(c.signatures[0]) };
     }
     if (o.foreground !== null && o.foreground !== f.appId) {
-      return { stage, screen, kind: "left_app", detail: `the app was no longer in front (${o.foreground} was)` };
+      return { stage, screen, kind: "left_app", detail: await phone.gone(o.foreground) };
     }
     if (emptyScreen(o, f.appId)) return { stage, screen, kind: "blank", detail: `the screen was still blank after ${settleMs / 1000} seconds` };
     return null;
   };
 
-  const open = async (tries = 3): Promise<Observation> => {
-    await adb(["shell", "am", "force-stop", f.appId]).catch(() => {});
-    await hands.launch(f.appId, labLaunchArgs(target.platform));
-    const o = await settled();
+  const open = async (launchArgs: string[], tries = 3): Promise<Observation> => {
+    await phone.open(launchArgs);
+    const o = await look();
     // Play takes a few seconds after an install to know that it did it, and
     // until then its protection answers for the app. Seen on the first open
     // after an update, gone on the next.
     if (f.file === null && o.foreground === PLAY && tries > 1) {
       await sleep(10_000);
-      return open(tries - 1);
+      return open(launchArgs, tries - 1);
     }
     return o;
   };
 
   const tabsOn = (o: Observation): { label: string; at: { x: number; y: number } | null }[] => named
     ? namedTabs(o.nodes, named)
-    : bottomTabs(o.nodes, o, f.appId).map((t) => ({ label: t.label, at: { x: t.x, y: t.y } }));
+    : phone.tabs(o.nodes, o).map((t) => ({ label: t.label, at: { x: t.x, y: t.y } }));
   const countOn = (o: Observation) => tabsOn(o).filter((t) => t.at).length;
+
+  /**
+   * Give the tabs time to come. An app's opening picture is a drawn screen with
+   * no tabs on it, and reading that as "signed out" would be wrong twice: it
+   * skips the tabs, and after an update it says the data was lost.
+   */
+  const pastSplash = async (first: Observation, ms: number): Promise<Observation> => {
+    let o = first;
+    for (const until = Date.now() + ms; o.foreground === f.appId && countOn(o) === 0 && Date.now() < until;) {
+      await sleep(1000);
+      o = await look();
+    }
+    return o;
+  };
 
   /** Open the build before this one and count its tabs: what the update has to keep. */
   const lookBefore = async (): Promise<number> => {
     stage = "before";
-    const o = await open();
+    const o = await pastSplash(await open([]), SPLASH_MS);
     await keep("before", o);
     return countOn(o);
   };
 
   /** Open the app, then each tab. Returns the tabs it found, so "before" can be compared with "after". */
-  const visit = async (suffix: string, expected: number | null): Promise<number> => {
-    let first = await open();
+  const visit = async (suffix: string, expected: number | null, launchArgs: string[] = []): Promise<number> => {
+    let first = await pastSplash(await open(launchArgs), expected ? settleMs : SPLASH_MS);
     await beat();
     await keep(`opening${suffix}`, first);
     const bad = await judge("opening", first);
     if (bad) { problems.push(bad); return 0; }
+    if (!suffix) usual = first;
+    else if (sameWords(usual?.nodes ?? null, first.nodes, f.appId)) {
+      notes.push("the largest text changed nothing on the first screen, so this app may not follow the phone's text size");
+    }
     // A "what's new" sheet over the tabs after an update is not a lost session:
     // put it away the way a person would, and look once more.
     if (expected && countOn(first) === 0) {
-      await hands.act({ kind: "key", key: "back" });
+      await phone.putAway();
       await sleep(1500);
-      const again = await settled();
-      first = again.foreground === f.appId ? again : await open();
+      const again = await look();
+      first = again.foreground === f.appId ? again : await open(launchArgs);
       await keep(`after back${suffix}`, first);
     }
     if (expected && countOn(first) === 0) return 0;
@@ -395,7 +528,7 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
       }
       await hands.act({ kind: "tap", ...t.at });
       await sleep(1500);
-      const o = await settled();
+      const o = await look();
       await beat();
       await keep(`${t.label}${suffix}`, o);
       if (!suffix) seen.push(t.label);
@@ -404,49 +537,11 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
         problems.push(wrong);
         // The rest of the tabs still get their turn: one broken tab is a
         // different message from an app that is broken everywhere.
-        await open();
+        await open(launchArgs);
         await hands.crashes(f.appId);
       }
     }
     return tabs.filter((t) => t.at).length;
-  };
-
-  /**
-   * Take the build from Google Play. Returns when the phone holds it.
-   *
-   * The page is opened afresh each time round, because Play keeps the page it
-   * has: a build minutes old shows no Update until it is asked again.
-   */
-  const fromPlay = async (code: number): Promise<void> => {
-    const until = Date.now() + (typeof params.play_wait_s === "number" ? params.play_wait_s : 900) * 1000;
-    let page: StorePage = { kind: "unread" };
-    let last: Observation | null = null;
-    while (Date.now() < until) {
-      await beat();
-      await adb(["shell", "am", "force-stop", PLAY]).catch(() => {});
-      await adb(["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", `market://details?id=${f.appId}`, PLAY]);
-      for (let i = 0; i < 4; i++) {
-        await sleep(4000);
-        last = await hands.observe();
-        page = last.foreground === PLAY ? storePage(last.nodes, String(params.app_name)) : { kind: "unread" };
-        if (page.kind !== "unread") break;
-      }
-      if (page.kind === "absent") break;
-      if (page.kind === "press") await hands.act({ kind: "tap", x: page.x, y: page.y });
-      // Pressed, or already downloading by itself: give it a few minutes.
-      const round = Math.min(until, Date.now() + (page.kind === "press" ? 300_000 : 45_000));
-      while (Date.now() < round) {
-        const v = await version();
-        if (v && v.code >= code) return;
-        await beat();
-        await sleep(5000);
-      }
-    }
-    if (last) await keep("google play", last);
-    throw new Skip(page.kind === "absent"
-      ? "Google Play does not offer this app to the phone's account: add it to the app's internal testers"
-      : page.kind === "press" ? `Google Play did not finish installing build ${code}`
-      : `Google Play has not offered build ${code} to the phone yet`);
   };
 
   const need = (a: InstallAnswer, which: string): void => {
@@ -456,15 +551,18 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
   };
 
   let skipped: string | null = null;
+  /** The phone can be asked for things. Asking one that never answered would start its driver again. */
+  let driving = false;
   try {
-    const locked = await ensureAwake(target);
-    if (locked) throw new Skip(locked.replace(/^skipped: /, ""));
+    const notReady = await phone.ready();
+    if (notReady) throw new Skip(notReady);
+    driving = true;
 
-    from = await version();
+    from = await phone.version();
     let tabsBefore: number | null = null;
     if (!from && f.before) {
-      need(await install(f.before), "the build before");
-      from = await version();
+      need(await phone.install(f.before), "the build before");
+      from = await phone.version();
     }
     if (from) {
       tabsBefore = await lookBefore();
@@ -473,29 +571,36 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
     stage = "install";
     await hands.crashes(f.appId);     // the baseline: whatever the old build did is not this build's
     let answer: InstallAnswer = { kind: "ok" };
-    if (f.file === null) await fromPlay(f.wanted!);
-    else answer = await install(f.file);
+    if (f.file === null) {
+      // play_wait_s is the older name, from when Play was the only store here.
+      const wait = [params.store_wait_s, params.play_wait_s].find((v) => typeof v === "number") as number | undefined;
+      await phone.fromStore({ until: Date.now() + (wait ?? 900) * 1000, beat, keep });
+    } else {
+      answer = await phone.install(f.file);
+    }
     if (f.file !== null && answer.kind === "signer" && params.replace_other_signer === true) {
       notes.push("the phone's copy was signed with another key, so it was removed first");
-      await adb(["uninstall", f.appId], 60_000);
+      await phone.uninstall();
       from = null;
       tabsBefore = null;
       if (f.before) {
-        need(await install(f.before), "the build before");
-        from = await version();
+        need(await phone.install(f.before), "the build before");
+        from = await phone.version();
         tabsBefore = await lookBefore();
         stage = "install";
         await hands.crashes(f.appId);
       }
-      answer = await install(f.file);
+      answer = await phone.install(f.file);
     }
     need(answer, "installing");
-    to = await version();
-    updated = from !== null && to !== null && to.code > from.code;
+    to = await phone.version();
+    if (!to && problems.length === 0) throw new Skip(`the build is on the phone, but it is not ${f.appId}`);
+    updated = from !== null && to !== null && phone.newer(to, from);
     if (!from) notes.push("installed clean: there was no earlier build to update from");
     else if (!updated) {
       notes.push(f.file === null
-        ? "Google Play had already updated the phone to this build, so its data was not compared"
+        ? `${store} had already updated the phone to this build, so its data was not compared`
+        : to && phone.newer(from, to) ? "the phone had a later build, so this one went over it and the update was not tested"
         : "the phone already had this build, so the update itself was not tested");
     }
 
@@ -513,21 +618,27 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, f: Files) {
 
     // Play's "Get this app from Play" screen in front of a build adb installed
     // says how it was installed, not whether it works.
-    if (f.file !== null && problems.some((p) => p.kind === "left_app" && p.detail.includes(PLAY))) throw new Skip(PROTECTED);
+    if (f.file !== null && problems.some((p) => p.kind === "left_app" && p.detail.includes(PLAY))) {
+      problems.length = 0;
+      throw new Skip(PROTECTED);
+    }
 
     if (params.large_text !== false && problems.length === 0) {
       stage = "large-text";
-      const large = await conditionFor("large-text", target);
-      await large.around(() => visit(" (largest text)", tabsNow));
+      await phone.largest((launchArgs) => visit(" (largest text)", tabsNow, launchArgs));
     }
     if (problems.length === 0) stage = "done";
   } catch (e) {
-    if (e instanceof Skip) { skipped = e.message; problems.length = 0; }
-    else throw e;
+    const cannot = e instanceof DriverGoneError || e instanceof HostNotReadyError;
+    if (!cannot && !(e instanceof Skip)) throw e;
+    if (cannot) driving = false;
+    const why = e instanceof DriverGoneError ? "the phone's driver stopped answering" : (e as Error).message;
+    // A crash already seen is an answer, whatever stopped the check afterwards.
+    if (problems.length === 0) skipped = why;
+    else notes.push(`the check stopped early: ${why}`);
   } finally {
-    await adb(["shell", "am", "force-stop", f.appId]).catch(() => {});
-    await adb(["shell", "input", "keyevent", "3"]).catch(() => {});
-    await hands.close();
+    if (driving) await phone.leave().catch(() => {});
+    await hands.close().catch(() => {});
   }
 
   return {

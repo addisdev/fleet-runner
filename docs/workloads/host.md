@@ -176,7 +176,9 @@ version to change. Name the build instead of an artifact:
 ```
 
 `app_name` is how the app's title starts there; Install and Update are pressed only
-under it, because a Play page also sells other apps.
+under it, because a Play page also sells other apps. `store_wait_s` is how long to
+wait for the build before the job is skipped (15 minutes unless it says otherwise;
+`play_wait_s` is its older name).
 
 The phone's Google account has to be among the app's testers. For an app with
 Play's automatic protection this is the only way in: such an app refuses to open
@@ -200,7 +202,65 @@ an Android too old for the app and a full disk are `skipped`, never a pass.
 An app that refuses screenshots (`FLAG_SECURE`) is checked from the phone's own
 description of the screen instead, and the notes say there are no pictures.
 
-Android only so far.
+### On an iPhone
+
+The same check, the same row and the same sentences, driven through FleetDriver
+([how it works](../explore/surfaces.md#apple-devices-fleetdriver)). A simulator takes a build from the
+artifact store: the `.app`, zipped with `ditto -c -k --keepParent`.
+
+```json
+{ "schema": 1, "job_id": "check-3", "workload": "build-check", "executor": "host",
+  "app": { "name": "app-ios", "platform": "ios", "build": "1.4.0-52", "sha256": "<the zipped .app>" },
+  "params": { "app_id": "com.example.app" },
+  "targets": { "device_id": "<a simulator>", "exclusive": true } }
+```
+
+A build signed for the App Store cannot be put on a real iPhone from a Mac, so there
+it comes from TestFlight:
+
+```json
+{ "schema": 1, "job_id": "check-4", "workload": "build-check", "executor": "host",
+  "params": { "app_id": "com.example.app", "app_name": "Example", "install_from": "testflight",
+              "version": "1.4.0", "build": "52" },
+  "targets": { "device_id": "<an iPhone>", "exclusive": true } }
+```
+
+It opens TestFlight, finds the app's own row by `app_name`, presses Update or Install
+in that row and nowhere else, and waits until the phone reports that version and
+build. `app_name` is the whole name as TestFlight shows it; a subtitle after a colon or a
+dash can be left off. A later build than the one asked for is a skip, not a pass.
+
+**What it leaves to a person.** An invitation, TestFlight's terms, a sign-in and a
+password each end the job as `skipped`, with the reason. So does a screen it cannot
+read, with a picture of it.
+
+**A permission question** from the app under test ("Example" Would Like to Send You
+Notifications) is answered Don't Allow, and the row's notes say so. Any other question
+the phone asks is left alone and the job is skipped.
+
+**What is different from Android:**
+
+- The tabs come from the app's tab bar. An app that draws its own bar needs `params.tabs`.
+- On a simulator a crash is read from the log. On a real iPhone the log is not read, so
+  the row says `the app closed`.
+- The largest text is the phone's own setting on a simulator. Nothing on a Mac can change
+  it on a real iPhone, so the app is launched with
+  `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`, which
+  holds for that launch and leaves the phone as it was. If the text on the first screen did
+  not change size, the notes say so.
+
+**The phone** needs its passcode off (a locked phone is `skipped: the phone is locked`,
+in seconds), Auto-Lock on Never, Developer Mode and UI Automation on, and TestFlight
+signed in with an account among the app's testers. The Mac needs a FleetDriver signed for
+that phone; see [a driver for a real iPhone](../deploy/ios-executor.md#a-driver-for-a-real-iphone).
+
+!!! warning "Not proven yet"
+    Everything up to TestFlight has been run on an iOS 27.2 simulator, and the locked
+    answer on a real iPhone. No lab phone is signed in to TestFlight yet. The TestFlight
+    steps have been run only against a stand-in app, drawn from what TestFlight looks like,
+    so the first real run may well be a skip with a picture. Also unproven on a real phone: FleetDriver answering this
+    workload over the cable, starting with the screen dark, and how long TestFlight takes to
+    offer a new build.
 
 ## `size-report`
 

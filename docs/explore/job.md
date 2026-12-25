@@ -119,6 +119,7 @@ the judge which language to expect, so English left in a Spanish build is a
 | `FLEET_TVLOOP_DIR` | `~/tvloop` | A built tvloop checkout, for Rokus |
 | `FLEET_IOS_PROJECT` | the repo's `runner-ios/FleetRunner.xcodeproj` | For FleetDriver |
 | `FLEET_APPLE_TEAM_ID` | | Signing FleetDriver for a physical Apple device |
+| `FLEET_DRIVER_PREBUILT` | | A derived-data folder with a FleetDriver [built and signed on another Mac](../deploy/ios-executor.md#a-driver-for-a-real-iphone) |
 | `MAESTRO_BIN` · `ADB_BIN` | `~/.maestro/bin/maestro` · `adb` | |
 
 When `warden` (Load Warden) is on the PATH, each mission first waits for room
