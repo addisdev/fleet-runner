@@ -156,6 +156,8 @@ that comes out is how many end states the model reached. See
 | `bug-garden/` | 7 exploration, 20 bench, all on the fixture app |
 | `greenfolio/` | 3 Android: the sign-in gate, forgot password, a read-only signed-in tour |
 | `greenfolio-ios/` | 2 iOS, offline: the sign-in gate, creating an account with no network |
+| `jerv/` | 6 Android: the sign-in gate, a first ride, a second ride (both start with location allowed, by `flows/jerv/allow-location.yaml`), Play signed out, how to report a rider (needs a test account, so it is left out where there is none), Settings. The nightly Android build is signed out and has no server |
+| `aliquant-android/` | 6 Android: a first look, setting money aside, renaming a bucket, finding where the money went, a dashboard of your own, leaving the example. All but the first start in the app's own made-up household (`flows/aliquant-android/enter-example.yaml`), which needs no account and no server |
 | `homelake-android/` | 3 Android, on the HomeLake `.dev` debug build: a stranger who only uses the phone (no hub), then a visitor in the demo household (joined with its standing invite by `flows/homelake-android/join-demo.yaml`), then the same visit looking for clipped text. See [the demo invite](#a-secret-that-lives-in-a-file) |
 | `dozehound-tv/` | Android TV / Fire TV: 3 exploration, 10 bench |
 | `dozehound-tvos/` | tvOS: 1 exploration, 10 bench, for Sleepy Meadow. Five were replaced on 2026-12-24 after the app changed; end states from a hand walk with `-uiTestStubCatalog`, replayed by [`explore-tv-check.ts --tvos`](measuring.md#tv-checks) |
