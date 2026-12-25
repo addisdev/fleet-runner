@@ -185,6 +185,6 @@ password in the Keychain (`fleet-roku-dev` / `rokudev`).
 
 It cannot come back as a new finding: repeats merge on the fingerprint and the
 verdict is never touched. If a near-identical one appears as new, its
-fingerprint differs: a different screen, check, or message after numbers and
-ids are stripped. Mark it **Duplicate** of the first; once ten verdicts in its
+fingerprint differs: a different screen, check, condition or control
+([what counts as the same](findings.md#one-finding-per-defect)). Mark it **Duplicate** of the first; once ten verdicts in its
 class are mostly misses, the class switches itself off.

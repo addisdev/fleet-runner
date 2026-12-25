@@ -62,6 +62,9 @@ runs:
   its second tap, a delete is refused and never performed, a crash is a
   candidate that replays from a clean install twice, and an agent's own visual
   report cannot be filed without a judge.
+- `finding-groups.test.ts`: what makes two sightings one finding (`identity.ts`)
+  and what is never filed (`noise.ts`), each merge beside one that must not
+  happen. Its database half runs in the smoke suite.
 - `actuators/apple.test.ts` and `actuators/roku.test.ts`: their parsers, key
   maps and conversions.
 
