@@ -372,9 +372,10 @@ there is an SSH tunnel to the mini, nothing to do with the fleet.
 
 ### A device has gone offline
 
-Only **named** devices raise `device-offline`, so a name is how you say "I care
-about this one". Everything on the shelf gets one. If a device you care about is
-silent and no alert arrived, it probably has no name.
+Only **named** or **reserved** devices raise `device-offline`, so a name is how
+you say "I care about this one". Everything on the shelf gets one. If a device
+you care about is silent and no alert arrived, it probably has neither. A
+factory reset can leave a phone with no name, so check after one.
 
 ### Restoring from a backup
 

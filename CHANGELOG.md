@@ -16,6 +16,10 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A reserved phone that goes quiet raises `device-offline` even when it has no name.** The alert was for named devices only, so a phone kept for one job could fall off its cable and every job sent to it skipped with nothing said.
+
 ### Added
 
 - **Findings take a new check, `first_run`.** A nightly film of an app's first minutes can report that it stopped. The brain never switches this check off, never files a GitHub issue for it and leaves it out of the morning digest, because the Release agent handles it. ([#171](https://github.com/addisdev/fleet-runner/pull/171))
