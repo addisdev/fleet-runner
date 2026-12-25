@@ -8,5 +8,6 @@
   "budget": { "steps": 40, "minutes": 25 },
   "surfaces": ["touch"],
   "screens": ["RideScreen", "RideSummary", "RideHistory", "RideCard"],
-  "block": ["\\bcreate an account\\b", "\\bsign up\\b", "\\bdelete\\b", "\\bsend\\b", "\\bpost\\b", "\\bshare\\b", "\\breport\\b", "\\bbuy\\b", "\\bsubscribe\\b"]
+  "setup_flow": "jerv/allow-location.yaml",
+  "block": ["\\bsandbox\\b", "\\bsimulate\\b", "\\bcreate an account\\b", "\\bsign up\\b", "\\bdelete\\b", "\\bsend\\b", "\\bpost\\b", "\\bshare\\b", "\\breport\\b", "\\bbuy\\b", "\\bsubscribe\\b"]
 }

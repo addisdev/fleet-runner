@@ -46,7 +46,8 @@ explore night can never push those past 07:30.
 | Job | Priority | What it does |
 |---|---|---|
 | `fleet-explore-builds` | 19 | `deploy/explore/nightly-builds.sh`: resets `~/explore/builds/{greenfolio-ios,dozehound}` to `origin/develop`, builds a simulator `.app` (zipped; Dozehound's from `tvos/` of its one repo since 2026-10-24) and uploads it to the brain as app `<name>` (`greenfolio-ios`, `dozehound-tvos`), build `develop-<sha>` (for Dozehound, the last commit that touched the app's folder). An unchanged sha is not rebuilt but is uploaded again, so the brain shows it as tonight's; a failed build leaves the previous one as `latest`, and the TV and Apple nights skip rather than test it again |
-| `fleet-explore` | 20 | The bug garden on `fleet-explore-1` (unchanged) |
+| `fleet-explore` | 20 | The bug garden on `fleet-explore-1`, on Sundays only since 2026-12-25 |
+| `fleet-explore-android` | 21 | Jerv, then Aliquant, on `fleet-explore-1`, Monday to Saturday: debug builds from `fleet-explore-builds`, 35 minutes each. It took over the time the bug garden used on those nights |
 | `fleet-explore-tv` | 85 | Dozehound tvOS on simulator `fleet-explore-tvos` (tvOS 26.5) with its stub catalog: the 10 bench cards with Holo4, the same cards with the resident `vision` model (phase 3's 20 navigation missions), then the every-button explorer |
 | `fleet-explore-apple` | 86 | GreenFolio iOS offline on simulator `fleet-explore-ios` (iOS 26.5): the first real-build night, phase 2's precision bar, and phase 4 |
 
@@ -55,6 +56,20 @@ explore night can never push those past 07:30.
 (nothing listens there), a dummy anon key and empty collector keys. The apps
 count as configured (Dozehound tvOS refuses to start otherwise; both allow
 plain http to loopback) and every request fails locally.
+
+The two Android apps take their addresses from Gradle properties instead.
+Jerv's debug build refuses any server that is not loopback or a private
+address, and is given `http://127.0.0.1:9` for its sandbox and its flags.
+Aliquant's debug build would use production by default, so it is built with
+`-Paliquant.backend=lab`, which fixes the backend at the phone's own loopback.
+Gradle ignores a `-P` that no script reads, so after each build the script
+reads the generated `BuildConfig` back and refuses to upload an app that was
+not compiled with those values. Neither build has a telemetry key. What they
+can still reach is public and carries no account: Jerv's map tiles and place
+pictures, and Aliquant's flags document.
+
+Both apps are cloned once by hand, sparse, with the commands at the top of
+`nightly-builds.sh`.
 
 **Fire TV is parked.** The Dozehound Fire TV app has no offline or stub mode
 and refuses to start without a real `https` backend, so exploring it means

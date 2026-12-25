@@ -1,0 +1,13 @@
+{
+  "id": "aliquant-where-did-it-go",
+  "app": "aliquant-android",
+  "title": "Where did the money go?",
+  "persona": "Someone who thinks this month was expensive and wants to know what it went on.",
+  "goal": "On the Spending tab, read this month's total and what it was spent on. Open the full list of transactions, search it for a store you saw, then clear the search and use Filters to show only money out. Open one transaction, read it, and go back. Do not change a transaction.",
+  "success": "The search and the filter each changed the list to match, the transaction's page showed the same amount as its row, and going back kept the place in the list.",
+  "budget": { "steps": 45, "minutes": 25 },
+  "surfaces": ["touch"],
+  "screens": ["SpendingScreen", "TransactionsScreen", "FilterFormScreen", "TransactionDetail"],
+  "setup_flow": "aliquant-android/enter-example.yaml",
+  "block": ["\\bcreate (an |your )?account\\b", "\\bconnect a bank\\b", "\\bbank sync\\b", "\\bshare\\b", "\\bsend\\b", "\\breport a problem\\b", "\\bfeedback\\b"]
+}

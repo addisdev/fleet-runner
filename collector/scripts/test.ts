@@ -216,6 +216,9 @@ if (!(await run(process.execPath, [TSX, "scripts/check-device-art.ts"]))) failed
 step("explore: leash, checks and a fake mission");
 if (!(await run(process.execPath, [TSX, "scripts/check-explore.ts"]))) failed = true;
 
+step("explore: a nightly Android build that could reach a backend is refused");
+if (!(await run(process.execPath, [TSX, "scripts/check-night-android.ts"]))) failed = true;
+
 // openapi.json and the generated client are committed, so a route change that
 // was not regenerated shows up here instead of in a caller's 400.
 step("openapi.json and the client match the route table");

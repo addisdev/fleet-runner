@@ -20,6 +20,16 @@
 #
 #   git clone https://github.com/addisdev/dozehound.git ~/explore/builds/dozehound
 #
+# The two Android phone apps (2026-12-25) build from android/ of their one repo,
+# from a sparse checkout: a full clone is 0.8 GB (Jerv) and 1.5 GB (Aliquant),
+# this is 0.1 and 0.3. First time:
+#
+#   cd ~/explore/builds
+#   git clone --filter=blob:none --no-checkout --single-branch -b develop https://github.com/addisdev/jerv.git
+#   git -C jerv sparse-checkout set android contracts && git -C jerv checkout develop
+#   git clone --filter=blob:none --no-checkout --single-branch -b develop https://github.com/addisdev/aliquant.git
+#   git -C aliquant sparse-checkout set android contracts backend/Fixtures/money-date && git -C aliquant checkout develop
+#
 # A build that fails is reported and skipped, and the night that needs it
 # skips too (explore-night.ts --fresh-build) rather than testing an old build
 # again. An unchanged sha is not rebuilt; its last build is uploaded again so
@@ -27,10 +37,10 @@
 #
 #   nightly-builds.sh [--tunnel jump:host:port] [app ...]
 #
-# Apps: greenfolio-ios and dozehound-tvos by default; dozehound-firetv when
-# named. The Fire TV app has no offline mode and refuses to start without a
-# real https backend, so it is not built nightly until explore may read the
-# production catalog (WB-297).
+# Apps: greenfolio-ios, dozehound-tvos, jerv-android and aliquant-android by
+# default; dozehound-firetv when named. The Fire TV app has no offline mode and
+# refuses to start without a real https backend, so it is not built nightly until
+# explore may read the production catalog (WB-297).
 set -uo pipefail
 
 BRAIN="${FLEET_URL:-http://127.0.0.1:18788}"
@@ -48,7 +58,7 @@ while [ $# -gt 0 ]; do
     *) apps+=("$1"); shift ;;
   esac
 done
-[ ${#apps[@]} -eq 0 ] && apps=(greenfolio-ios dozehound-tvos)
+[ ${#apps[@]} -eq 0 ] && apps=(greenfolio-ios dozehound-tvos jerv-android aliquant-android)
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
@@ -122,6 +132,36 @@ xcode_build() {
   rm -f "$zip" && ditto -c -k --keepParent "$app" "$zip"
 }
 
+# A debug APK that can reach no backend, copied to <out>.
+#
+# An address is a -P property, and Gradle says nothing about a -P that no
+# script reads. So a property the app renames would build quietly against its
+# default, and Aliquant's default for a debug build is production. Each recipe
+# therefore names the fields the app must have been compiled with
+# (`BACKEND = "lab"`), they are read back from the BuildConfig Gradle generated,
+# and a build that differs is refused before it is uploaded.
+#
+# The build folders are removed afterwards: ultra is short on disk, and Gradle's
+# own cache keeps the next build quick.
+# gradle_build <dir> <out apk> <build log> <gradle args> <BuildConfig field>...
+gradle_build() {
+  local dir="$1" out="$2" blog="$3" args="$4" apk="$1/app/build/outputs/apk/debug/app-debug.apk" want config rc=0
+  shift 4
+  rm -rf "$dir"/build "$dir"/*/build
+  # shellcheck disable=SC2086  # the arguments are words, by design
+  if ! ( cd "$dir" && ./gradlew -q --no-daemon :app:assembleDebug $args >"$blog" 2>&1 ); then
+    tail -30 "$blog"; rc=1
+  fi
+  config=$(find "$dir/app/build/generated/source/buildConfig/debug" -name BuildConfig.java 2>/dev/null | head -1)
+  for want in "$@"; do
+    [ $rc = 0 ] || break
+    grep -qF " $want;" "${config:-/dev/null}" || { log "refused: the build was not compiled with $want, so it may reach a real backend"; rc=1; }
+  done
+  [ $rc = 0 ] && { rm -f "$out"; cp "$apk" "$out" || rc=1; }
+  rm -rf "$dir"/build "$dir"/*/build
+  return $rc
+}
+
 # What an app in <folder> of <repo> is built from: the folder, and every ../path
 # its project.yml names. Read from there rather than listed here, so a renamed or
 # added path is followed. Until 2026-12-24 only the folder counted, and a commit
@@ -140,6 +180,8 @@ for name in "${apps[@]}"; do
   case "$name" in
     dozehound-tvos) repo="$BUILDS/dozehound" folder=tvos ;;
     dozehound-firetv) repo="$BUILDS/dozehound" folder=firetv ;;
+    jerv-android) repo="$BUILDS/jerv" folder=android ;;
+    aliquant-android) repo="$BUILDS/aliquant" folder=android ;;
     *) repo="$BUILDS/$name" folder=. ;;
   esac
   dir="$repo/$folder"
@@ -163,6 +205,8 @@ for name in "${apps[@]}"; do
     sha=$(git -C "$repo" rev-parse --short=10 HEAD)
   else
     paths=()
+    # Debug builds carry the money-date fixtures (app/build.gradle.kts, MoneyDateFixtures).
+    [ "$name" = aliquant-android ] && paths+=(backend/Fixtures/money-date)
     while IFS= read -r p; do paths+=("$p"); done < <(sources "$repo" "$folder")
     sha=$(git -C "$repo" rev-list -1 --abbrev-commit --abbrev=10 HEAD -- "${paths[@]}")
   fi
@@ -173,6 +217,7 @@ for name in "${apps[@]}"; do
     dozehound-firetv) file="$dir/app/build/outputs/apk/debug/app-debug.apk"; platform=android ;;
     greenfolio-ios) file="$BUILDS/$name-$sha.zip"; platform=ios ;;
     dozehound-tvos) file="$BUILDS/$name-$sha.zip"; platform=tvos ;;
+    jerv-android | aliquant-android) file="$BUILDS/$name-$sha.apk"; platform=android ;;
     *) log "$name: no recipe"; failed=1; continue ;;
   esac
   # Unchanged: upload the same bytes again rather than nothing. The brain
@@ -188,6 +233,23 @@ for name in "${apps[@]}"; do
   case "$name" in
     dozehound-firetv)
       ( cd "$dir" && ./gradlew -q --no-daemon :app:assembleDebug >"$blog" 2>&1 ) || { tail -30 "$blog"; log "$name: build failed"; failed=1; continue; } ;;
+    # Every Jerv debug build is a sandbox build: it refuses any server that is not
+    # loopback or a private address, so production is out of reach whatever is set
+    # here. The sandbox is then pointed at a port on the phone itself where nothing
+    # listens, and so is the flags document, which is production's by default.
+    jerv-android)
+      gradle_build "$dir" "$file" "$blog" \
+        "-PJERV_SANDBOX_URL=http://127.0.0.1:9 -PJERV_CONFIG_URL=http://127.0.0.1:9/flags.json -PCOLLECTOR_KEY=" \
+        'JERV_SANDBOX_URL = "http://127.0.0.1:9"' 'JERV_CONFIG_URL = "http://127.0.0.1:9/flags.json"' \
+        'JERV_SUPABASE_URL = ""' 'COLLECTOR_KEY = ""' || { log "$name: build failed"; failed=1; continue; } ;;
+    # Aliquant's debug build talks to production unless told otherwise. `lab` is the
+    # device lab's throwaway stack on the phone's own loopback (127.0.0.1:54421),
+    # which only its stranger runs forward with adb reverse: here nothing answers.
+    # A lab build also never opens Play's purchase sheet.
+    aliquant-android)
+      gradle_build "$dir" "$file" "$blog" \
+        "-Paliquant.backend=lab -Paliquant.community=off -Paliquant.spine=off" \
+        'BACKEND = "lab"' 'COLLECTOR_KEY = ""' 'COMMUNITY = false' 'IDENTITY_SPINE = false' || { log "$name: build failed"; failed=1; continue; } ;;
     greenfolio-ios)
       xcode_build "$dir" GreenFolio iphonesimulator "generic/platform=iOS Simulator" "$file" "$blog" || { log "$name: build failed"; failed=1; continue; } ;;
     dozehound-tvos)
@@ -195,7 +257,7 @@ for name in "${apps[@]}"; do
   esac
   log "$name: built in $(( $(date +%s) - started )) s"
   upload "$name" "$platform" "$file" "$build" && echo "$build" >"$STATE/$name" || failed=1
-  # Keep the newest zip only.
-  ls -t "$BUILDS/$name"-*.zip 2>/dev/null | tail -n +2 | xargs rm -f
+  # Keep the newest build only.
+  ls -t "$BUILDS/$name"-*.zip "$BUILDS/$name"-*.apk 2>/dev/null | tail -n +2 | xargs rm -f
 done
 exit $failed
