@@ -19,6 +19,7 @@ jobs:
     # that those differences show up here rather than on somebody's machine.
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +97,7 @@ jobs:
     # owner would be first to start for real.
     name: container smoke${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -150,6 +152,7 @@ jobs:
     # uninstall leaves nothing running.
     name: systemd smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -196,6 +199,7 @@ jobs:
     # later failure look like a fleet bug.
     name: launchd smoke
     runs-on: macos-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -271,6 +275,7 @@ jobs:
     # so, uninstall, and nothing is left answering.
     name: windows task smoke
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

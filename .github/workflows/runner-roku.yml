@@ -11,6 +11,7 @@ jobs:
   check:
     name: brighterscript
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: runner-roku
