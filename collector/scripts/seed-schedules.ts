@@ -262,9 +262,10 @@ const SCHEDULES: Record<string, Schedule> = {
   // and the run proves a recurring crash reopens its finding. Off here like
   // every schedule; the lab turned it on 2026-10-18. Needs the bug-garden APK
   // published under app "bug-garden" and bug-garden/{smoke,sign-in}.yaml in
-  // the executor's flows directory.
+  // the executor's flows directory. Sundays only: it is the practice app, and
+  // the other nights go to the real ones.
   "nightly-bug-garden-regressions": {
-    "cron": "45 2 * * *",
+    "cron": "45 2 * * 0",
     "template": {
       "schema": 1,
       "workload": "ui-test",

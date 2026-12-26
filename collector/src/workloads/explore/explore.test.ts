@@ -12,7 +12,7 @@
  */
 import { createServer, type Server } from "node:http";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PNG } from "pngjs";
@@ -230,6 +230,26 @@ export async function runExploreChecks(check: Check): Promise<void> {
     missionProblem({ ...card, conditions: ["large-text", "dark"] }) === null
     && /unknown condition/.test(missionProblem({ ...card, conditions: ["huge-text"] }) ?? "")
     && /non-empty list/.test(missionProblem({ ...card, conditions: [] }) ?? ""));
+  // Jerv reads the permission when its screen comes up and not again, so a
+  // grant made while it runs leaves it saying "Location denied" (2026-12-26).
+  const flowsDir = path.resolve("examples/flows");
+  const granting = (readdirSync(flowsDir, { recursive: true }) as string[]).filter((f) => f.endsWith(".yaml"))
+    .map((f) => ({ f, yaml: readFileSync(path.join(flowsDir, f), "utf8").replace(/^\s*#.*$/gm, "") }))
+    .filter(({ yaml }) => /^\s*permissions:/m.test(yaml));
+  check("explore: a setup flow that grants a permission restarts the app",
+    granting.length > 0 && granting.every(({ yaml }) => !/stopApp:\s*false/.test(yaml)), granting.map(({ f }) => f).join(", "));
+  const jerv = loadMissions("jerv");
+  check("explore: every setup flow a Jerv card names exists",
+    jerv.every((m) => !m.setup_flow || existsSync(path.join(flowsDir, m.setup_flow))), jerv.map((m) => m.setup_flow).join(", "));
+  check("explore: a Jerv card that blocks the sandbox says what the sandbox is",
+    jerv.filter((m) => m.block?.some((b) => /sandbox/.test(b))).every((m) => /SANDBOX button/.test(m.goal)));
+  const settings = jerv.find((m) => m.id === "jerv-settings-tinkerer");
+  const start = node({ label: "Start, Walk" });
+  check("explore: the Jerv settings card opens on You and cannot start a ride",
+    settings?.setup_flow === "jerv/open-you.yaml" && !leash({ kind: "tap", x: 50, y: 25 }, start, [start], [], settings.block).ok);
+  const startOver = node({ text: "Start over" });
+  check("explore: it can still press a button that only begins with Start",
+    leash({ kind: "tap", x: 50, y: 25 }, startOver, [startOver], [], settings?.block).ok);
   const bigText = loadMissions("homelake-android").find((x) => x.id === "homelake-demo-big-text");
   check("explore: the HomeLake big-text card runs under large text and dark",
     !!bigText && JSON.stringify(bigText.conditions) === JSON.stringify(["large-text", "dark"]), JSON.stringify(bigText?.conditions));
@@ -665,6 +685,45 @@ async function cutOffChecks(check: Check) {
       check("explore(gave up): and as a bench card it is the model's fail", rpb.bench?.passed === false && !rpb.cutOff, JSON.stringify(rpb.bench));
     } finally {
       prose.server.close();
+    }
+
+    // A model that copies its own last reply, which is what Holo4 did on
+    // 2026-12-26: words in its history bring the same words back. Without them,
+    // and told beside the screenshot that nothing was done, it calls a tool.
+    type Sent = { role: string; content: unknown; tool_calls?: unknown }[];
+    const asked: Sent[] = [];
+    const WORDS = 'Type "300" into the "Amount" field under "Set aside".';
+    const copycat = await new Promise<{ server: Server; url: string }>((resolve) => {
+      const server = createServer((req, res) => {
+        let body = "";
+        req.on("data", (c) => (body += c));
+        req.on("end", () => {
+          const sent = (JSON.parse(body) as { messages: Sent }).messages;
+          asked.push(sent);
+          const copies = JSON.stringify(sent).includes(JSON.stringify(WORDS).slice(1, -1));
+          const told = /only words/.test(JSON.stringify(sent.at(-1)?.content));
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify({ choices: [{ message: copies || !told
+            ? { role: "assistant", content: WORDS }
+            : { role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "answer", arguments: '{"content":"done"}' } }] } }], usage: {} }));
+        });
+      });
+      server.listen(0, "127.0.0.1", () => {
+        const a = server.address();
+        resolve({ server, url: `http://127.0.0.1:${typeof a === "object" && a ? a.port : 0}` });
+      });
+    });
+    try {
+      const rw = await runMission(goal, { ...deps(), judge: null, model: { baseUrl: copycat.url, model: "pilot" } });
+      check("explore(only words): one reply in words does not end the mission",
+        rw.stats.endedBy === "answer" && rw.stats.errors === 1 && asked.length === 2, JSON.stringify({ stats: rw.stats, asked: asked.length }));
+      check("explore(only words): the words are not handed back to the model",
+        !asked[1]?.some((m) => m.role === "assistant"), JSON.stringify(asked[1]?.map((m) => m.role)));
+      check("explore(only words): the notice names the tool to call, beside the next screenshot",
+        /mobile_write/.test(JSON.stringify(asked[1]?.at(-1)?.content)) && /image_url/.test(JSON.stringify(asked[1]?.at(-1)?.content)), String(asked[1]?.at(-1)?.role));
+      check("explore(only words): what the model wrote is still in the run's report", rw.steps[0]?.note === WORDS, rw.steps[0]?.note);
+    } finally {
+      copycat.server.close();
     }
 
     const unfinished: Mission = { id: "u", app: "fake", title: "Open the guide", persona: "a viewer", goal: "open the guide", check: { text: ["Guide"] }, budget: { steps: 8 } };

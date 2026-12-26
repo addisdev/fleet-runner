@@ -34,7 +34,7 @@ import { a11yGroup, a11yKey, conditionKey, normalizeMessage, type Group } from "
 import { dhash, hamming, isBlank } from "./image.js";
 import { judgeGoal, judgeVisual, type VisualIssue } from "./judge.js";
 import { leash, leftApp, ownNodes, snap } from "./leash.js";
-import { Conversation, convertCall, missionPrompt, systemPrompt, type ModelConfig } from "./model.js";
+import { Conversation, NO_TOOL_CALL, convertCall, missionPrompt, systemPrompt, type ModelConfig } from "./model.js";
 import { appsOwn, deadTapExcuse, ownLook, usesStubClips } from "./noise.js";
 import { replayThrough, type Executed } from "./replay.js";
 import { describeAction } from "./report.js";
@@ -161,7 +161,7 @@ export function modelGone(error: string): boolean {
 
 /** A turn that failed in transport or at the server, rather than a reply that broke the rules. */
 export function endpointFailure(error: string | undefined): boolean {
-  return !!error && error !== "the reply had no tool call";
+  return !!error && error !== NO_TOOL_CALL;
 }
 
 /**
@@ -534,7 +534,6 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
       }
       steps.push(step);
       if (++consecutiveErrors > 3) { stats.endedBy = "model"; break; }
-      conv.say("Your last reply had no tool call. Every reply must call at least one tool.");
       continue;
     }
     consecutiveErrors = 0;

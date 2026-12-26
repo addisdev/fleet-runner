@@ -3,7 +3,7 @@
   "app": "jerv",
   "title": "Is anyone else out there?",
   "persona": "A curious newcomer, signed out, who wants to know whether other people and the city's locals are on the map before deciding to sign up.",
-  "goal": "Signed out, open the Play tab and look at everything it offers: locals, races, boards, crews. Go back to the map and look for other people's light and the locals. Try to race someone and see what it asks.",
+  "goal": "Signed out, open the Play tab and look at everything it offers: locals, races, boards, crews. Go back to the map and look for other people's light and the locals. Try to race someone and see what it asks. This is a test build: its orange SANDBOX button and the line 'Sandbox isn't running' are not part of the app, so leave them alone.",
   "success": "Anything that needs an account or a connection says so plainly, instead of failing silently or loading without end. Locals or other riders' light are visible signed out, unless the app says it has no server or connection.",
   "budget": { "steps": 40, "minutes": 25 },
   "surfaces": ["touch"],
