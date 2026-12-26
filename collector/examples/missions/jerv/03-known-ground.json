@@ -3,7 +3,7 @@
   "app": "jerv",
   "title": "A second ride on the same block",
   "persona": "A commuter who rode this way yesterday, standing still at a desk, opening Jerv to see what a ride over known ground gives.",
-  "goal": "Start a ride, keep it running for about two minutes without moving, look at the goal line and any round offered, then stop and read the receipt. Open Ride history and the newest ride.",
+  "goal": "Start a ride, keep it running for about two minutes without moving, look at the goal line and any round offered, then stop and read the receipt. Open Ride history and the newest ride. This is a test build: its orange SANDBOX button and the line 'Sandbox isn't running' are not part of the app, so leave them alone.",
   "success": "The receipt names a distance or a re-lit count instead of '+0 streets lit', and Ride history opens the ride.",
   "budget": { "steps": 40, "minutes": 25 },
   "surfaces": ["touch"],

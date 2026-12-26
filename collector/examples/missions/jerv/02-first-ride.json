@@ -3,7 +3,7 @@
   "app": "jerv",
   "title": "A stranger's first ride",
   "persona": "Someone who just installed Jerv, has never seen it, is signed out, and wants to start a walk right now.",
-  "goal": "Without signing in, start a ride from the map: say how you are moving if it asks, allow location if it asks, watch the ride screen for a minute, then stop the ride and read the ride summary to the end.",
+  "goal": "Without signing in, start a ride from the map: say how you are moving if it asks, allow location if it asks, watch the ride screen for a minute, then stop the ride and read the ride summary to the end. This is a test build: its orange SANDBOX button and the line 'Sandbox isn't running' are not part of the app, so leave them alone.",
   "success": "A ride summary is on screen, its headline is not '+0', and nothing on the ride screen asked to sign in at the moment the ride started.",
   "budget": { "steps": 45, "minutes": 25 },
   "surfaces": ["touch"],

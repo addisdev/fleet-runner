@@ -244,6 +244,14 @@ type Msg =
   | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
+/** The error of a turn whose reply broke the rules, rather than one that failed at the server. */
+export const NO_TOOL_CALL = "the reply had no tool call";
+
+/** What the model reads beside the next screenshot after a reply in words only. */
+const onlyWordsNotice = (dpad: boolean) =>
+  "<harness>Your last reply was only words, so nothing was done. Describing an action does not perform it. " +
+  `Reply with the tool call itself: ${dpad ? "`tv_press` for a key, `tv_type` for text" : "`mobile_write` to type, `mobile_click` to tap"}.</harness>`;
+
 /**
  * One mission's conversation with the model.
  *
@@ -257,10 +265,14 @@ export class Conversation {
   private messages: Msg[] = [];
   private shotsIndex: number[] = [];
   private pendingCalls: ToolCall[] = [];
+  /** The last reply was words and no call, so the next observation says so. */
+  private onlyWords = false;
+  private readonly dpad: boolean;
   readonly tools: ToolDef[];
 
   constructor(private cfg: ModelConfig, system: string, mission: string, caps: ActuatorCaps) {
     this.tools = toolsFor(caps);
+    this.dpad = caps.surface === "dpad";
     this.messages.push({ role: "system", content: system }, { role: "user", content: mission });
   }
 
@@ -284,6 +296,8 @@ export class Conversation {
       const hints = elementHints(obs.nodes, obs.width, obs.height);
       if (hints) text.push(hints);
     }
+    if (this.onlyWords) text.push(onlyWordsNotice(this.dpad));
+    this.onlyWords = false;
     const parts: Part[] = [];
     if (text.length) parts.push({ type: "text", text: text.join("\n") });
     parts.push({ type: "image_url", image_url: { url: `data:image/png;base64,${shot.png.toString("base64")}` } });
@@ -307,19 +321,22 @@ export class Conversation {
     const thought = typeof choice.reasoning_content === "string" ? choice.reasoning_content : "";
     let calls = parseToolCalls(choice.tool_calls);
     if (calls.length === 0) calls = parseInlineCalls(content);
+    if (calls.length === 0) {
+      // The words stay out of the history. Holo4 at temperature 0 copies its
+      // own last reply: on 2026-12-26 it wrote out "Type 300 into the Amount
+      // field" until max_tokens cut it off, then gave the same 1,024 tokens
+      // three more times, although it was told each time to call a tool.
+      this.onlyWords = true;
+      return { calls, text: content, thought, ms, usage, error: NO_TOOL_CALL };
+    }
     // Echo what the model said back into the history in the native shape, so
     // the next turn's tool messages have calls to answer.
     this.messages.push({
       role: "assistant",
       content: content || null,
-      ...(calls.length ? {
-        tool_calls: calls.map((c) => ({ id: c.id, type: "function" as const, function: { name: c.name, arguments: JSON.stringify(c.args) } })),
-      } : {}),
+      tool_calls: calls.map((c) => ({ id: c.id, type: "function" as const, function: { name: c.name, arguments: JSON.stringify(c.args) } })),
     });
     this.pendingCalls = calls;
-    if (calls.length === 0) {
-      return { calls, text: content, thought, ms, usage, error: "the reply had no tool call" };
-    }
     return { calls, text: stripInline(content), thought, ms, usage };
   }
 

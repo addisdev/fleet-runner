@@ -35,7 +35,7 @@ file. `<app>` is the job's `app_key`.
 | `screens` | | Screen words this card tends to reach, matched against [today's changes](how-it-works.md#aimed-at-todays-work) |
 | `allow` | | Dangerous classes this card may touch: `delete`, `purchase`, `invite`, `sign_out`. See [the leash](safety.md#what-is-refused) |
 | `block` | | Extra patterns this card must not touch, as case-insensitive regular expressions over the control's label |
-| `setup_flow` | | A Maestro flow, relative to the flows directory, run after reset to sign in |
+| `setup_flow` | | A Maestro flow, relative to the flows directory, run after reset to sign in or allow a permission. The app is already running, so a flow that allows one must restart it (`stopApp: true`): an app that read the permission at start would not see it |
 | `launch_args` | | Launch arguments. See [below](#launch-arguments) |
 | `conditions` | | Conditions this card always runs under, together: `["large-text", "dark"]`. Overrides the job's [rotation](job.md#conditions). Same names as `params.conditions`; an unknown one makes the card a problem |
 | `check` | | A bench card's end state. See [bench cards](#bench-cards) |

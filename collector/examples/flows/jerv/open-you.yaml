@@ -1,0 +1,15 @@
+# Jerv: onto the You tab, for the explore card that visits Settings.
+#
+# The app opens on the map with a first-run tour over it, and Start sits right above the tabs. A ride takes the tabs
+# away, so one tap on Start by mistake leaves no way to Settings (the night of 2026-12-26: a whole card). Location is
+# allowed first, because the home region and privacy zone pages need it.
+appId: ${APP_ID}
+---
+- runFlow: allow-location.yaml
+- tapOn:
+    text: "Close"
+    optional: true
+- tapOn: "You"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 20000
