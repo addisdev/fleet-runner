@@ -39,7 +39,7 @@ import { appsOwn, deadTapExcuse, ownLook, usesStubClips } from "./noise.js";
 import { replayThrough, type Executed } from "./replay.js";
 import { describeAction } from "./report.js";
 import { appNodes, screenName, type ScreenEntry, type ScreenMap } from "./screenmap.js";
-import type { Action, Actuator, CheckName, Mission, Observation, TrajectoryStep } from "./types.js";
+import type { Action, Actuator, CheckName, CrashReport, Mission, Observation, TrajectoryStep } from "./types.js";
 import { BROUGHT_BACK, RESTARTED, visibleTexts, walkText, type WalkStep } from "./walk.js";
 
 /** The keys an identity is built from moved to identity.ts; these names are still part of the loop. */
@@ -609,7 +609,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     }
 
     // --- crashes ------------------------------------------------------------
-    const cr = await actuator.crashes(appId).catch((e) => ({ count: 0, signatures: [], excerpt: "", problems: [(e as Error).message] }));
+    const cr: CrashReport = await actuator.crashes(appId).catch((e) => ({ count: 0, signatures: [], excerpt: "", problems: [(e as Error).message] }));
     if (cr.count > 0) {
       stats.crashes += cr.count;
       for (const sig of cr.signatures) {
@@ -618,7 +618,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
           check: anr ? "anr" : "crash", severity: "high", source: "oracle", key: sig, step: i, screen: place.entry,
           upTo: executed.length, shot: shotName, logExcerpt: cr.excerpt,
           title: anr ? `App not responding after an action on ${place.entry.name}` : `Crash: ${sig.slice(0, 100)}`,
-          detail: `${sig} (after step ${i} on ${place.entry.name})`,
+          detail: `${sig} (after step ${i} on ${place.entry.name})${anr && cr.around ? `. ${cr.around}` : ""}`,
         });
         step.checks.push({ check: anr ? "anr" : "crash", detail: sig });
       }
@@ -796,7 +796,7 @@ async function checkAgain(
       await sleep(1500);
       const cr = await a.crashes(d.appId);
       const same = cr.signatures.some((s) => normalizeMessage(s) === normalizeMessage(c.key));
-      return { hit: cr.count > 0 && (same || c.check === "anr"), note: cr.signatures[0] };
+      return { hit: cr.count > 0 && (same || c.check === "anr"), note: [cr.signatures[0], cr.around].filter(Boolean).join(". ") || undefined };
     }
     case "blank": {
       await sleep(1500);

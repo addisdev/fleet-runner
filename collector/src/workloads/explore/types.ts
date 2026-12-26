@@ -129,6 +129,8 @@ export type CrashReport = {
   excerpt: string;
   /** Problems reading the log, said rather than reported as zero crashes. */
   problems: string[];
+  /** For an ANR: what else was going on, so a starved device is not read as the app's fault. Never part of its identity. */
+  around?: string;
 };
 
 /**

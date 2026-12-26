@@ -46,6 +46,10 @@ The order inside a step is the design.
    500 ms after typing, 700 ms after a scroll, 900 ms after a tap.
 7. **Crash check.** The platform's crash and ANR logs since the last step. A
    crash is a candidate, the app is relaunched, and the model is told.
+   An Android ANR also carries Android's whole reason, which other processes
+   stopped responding within a minute of it, and, on an emulator, the load of
+   the computer it runs on: a starved emulator freezes every app at once. The
+   finding is filed either way.
 
 Nothing stops a mission except its own ending. Leaving the app is undone (Back,
 then a relaunch if that did not work) and noted on the step. A crash is a
