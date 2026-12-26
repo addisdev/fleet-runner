@@ -16,7 +16,9 @@
  *   1. build    `xcodebuild build-for-testing` into a per-host cache under
  *               ~/.fleet/explore/derived/<platform>-<sim|device>, skipped when
  *               the stamp there matches a hash of the driver's sources. A
- *               build is a minute or two; a cache hit is free.
+ *               build is a minute or two; a cache hit is free. A real phone
+ *               needs a signed driver, and a Mac with no signing identity is
+ *               given one built elsewhere (FLEET_DRIVER_PREBUILT).
  *   2. start    `xcodebuild test-without-building -only-testing:...testDrive`
  *               in the background, with TEST_RUNNER_FLEET_DRIVER=1 and a port.
  *               The runner takes 20-90 s to come up the first time on a
@@ -36,9 +38,9 @@
  * which collector/scripts/explore-apple-check.ts does against simulators.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, X509Certificate } from "node:crypto";
 import {
-  createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync,
+  createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
   rmSync, statSync, writeFileSync, type WriteStream,
 } from "node:fs";
 import net from "node:net";
@@ -67,6 +69,26 @@ export const XCODE_FIRST_LAUNCH = /CoreSimulator is out of date|xcodebuild -runF
 
 /** A host that cannot run FleetDriver at all until someone fixes it. Every further mission would fail the same way. */
 export class HostNotReadyError extends Error {}
+
+/**
+ * A real phone FleetDriver cannot run on until a person does something to it or
+ * to the driver: it is locked, or the driver is not signed for it. The message
+ * is a plain sentence, because build-check puts it in front of a person.
+ */
+export class PhoneNotReadyError extends HostNotReadyError {}
+
+/** The driver was running and stopped answering. It says nothing about the app: the cable, the phone or the driver went. */
+export class DriverGoneError extends Error {}
+
+/**
+ * What xcodebuild prints when a locked phone is why nothing starts.
+ *
+ * The first two are Xcode's and CoreDevice's own words for it. The last is what
+ * a phone that will not switch to automation looks like, which is a lock screen
+ * or the "Enable UI Automation" passcode prompt; it comes after a minute.
+ */
+export const PHONE_LOCKED = /\bunlock \S.* to continue|device (?:is|was) (?:passcode[- ])?locked|device was not, or could not be, unlocked|passcode[- ]protected/i;
+export const AUTOMATION_REFUSED = /Timed out while enabling automation mode/i;
 
 export function isTv(target: Pick<Target, "platform">): boolean {
   return target.platform === "tvos";
@@ -332,9 +354,8 @@ export function dpadPressesForScroll(factor: number | undefined): number {
  * `result.connectionProperties.tunnelIPAddress` in every devicectl seen; if it
  * moves, the deep search below still finds it by name.
  *
- * UNVERIFIED against a real device: no iPhone was attached when this was
- * written. The parsing is tested against the documented shape; the route
- * itself has never carried a request.
+ * The address is there for a cabled iPhone on iOS 27 (seen 2026-12). UNVERIFIED
+ * past that: this class has not yet carried a request to a real phone.
  */
 export function tunnelAddressFromDevicectl(json: unknown): string | null {
   const direct = (json as { result?: { connectionProperties?: { tunnelIPAddress?: unknown } } })
@@ -371,6 +392,108 @@ export function urlHost(addr: string): string {
 export function logStartArg(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** The device's own UDID out of the same answer: xcodebuild and signing profiles name a phone by it, devicectl by an identifier of its own. */
+export function udidFromDevicectl(json: unknown): string | null {
+  const u = (json as { result?: { hardwareProperties?: { udid?: unknown } } })?.result?.hardwareProperties?.udid;
+  return typeof u === "string" && u.trim() ? u.trim() : null;
+}
+
+/** `devicectl device info lockState`: true when it wants its passcode now, null when it did not say. */
+export function lockedFromDevicectl(json: unknown): boolean | null {
+  const v = (json as { result?: { passcodeRequired?: unknown } })?.result?.passcodeRequired;
+  return typeof v === "boolean" ? v : null;
+}
+
+/** The name Xcode gives this target's kind of build, in the products folder and in the .xctestrun's own name. */
+export function sdkNameFor(target: Pick<Target, "platform" | "kind">): string {
+  if (isTv(target)) return isSimulator(target) ? "appletvsimulator" : "appletvos";
+  return isSimulator(target) ? "iphonesimulator" : "iphoneos";
+}
+
+/**
+ * The driver in a derived-data folder built somewhere else, for this kind of
+ * target, or null when the folder holds none. The newest wins: a folder built
+ * into twice keeps an .xctestrun for each SDK it ever saw.
+ */
+export function prebuiltDriver(derived: string, target: Pick<Target, "platform" | "kind">): { xctestrun: string; runner: string | null } | null {
+  const products = path.join(derived, "Build", "Products");
+  if (!existsSync(products)) return null;
+  const sdk = sdkNameFor(target);
+  const runs = readdirSync(products)
+    .filter((f) => f.endsWith(".xctestrun") && f.includes(`_${sdk}`))
+    .map((f) => path.join(products, f))
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  if (runs.length === 0) return null;
+  const dir = path.join(products, `Debug-${sdk}`);
+  const app = existsSync(dir) ? readdirSync(dir).find((f) => f.endsWith("-Runner.app")) : undefined;
+  return { xctestrun: runs[0], runner: app ? path.join(dir, app) : null };
+}
+
+export type SigningProfile = { expires: Date | null; devices: string[]; everyDevice: boolean };
+
+/**
+ * Until when a signed driver may run, and on which phones, from its profile.
+ *
+ * An embedded.mobileprovision is a signed envelope around a plain property
+ * list, so the list is read out of the middle. This is a reading, not a check
+ * of the signature: the phone does that.
+ */
+export function readSigningProfile(raw: Buffer): SigningProfile | null {
+  const plist = /<plist[\s\S]*?<\/plist>/.exec(raw.toString("latin1"))?.[0];
+  if (!plist) return null;
+  const after = (key: string, body: string) => new RegExp(`<key>${key}</key>\\s*${body}`).exec(plist);
+  const expires = new Date(after("ExpirationDate", "<date>([^<]+)</date>")?.[1] ?? NaN);
+  return {
+    expires: Number.isNaN(Number(expires)) ? null : expires,
+    devices: [...(after("ProvisionedDevices", "<array>([\\s\\S]*?)</array>")?.[1] ?? "").matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1]),
+    everyDevice: after("ProvisionsAllDevices", "<true/>") !== null,
+  };
+}
+
+/**
+ * When the certificate that signed this app runs out, or null when codesign
+ * will not say. It can be months before the profile does, and the profile lists
+ * every certificate of the team without saying which one was used.
+ */
+async function certificateExpires(app: string): Promise<Date | null> {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fleet-cert-"));
+  try {
+    await exec("codesign", ["-d", `--extract-certificates=${path.join(dir, "c")}`, app], { timeout: 30_000 });
+    return new Date(new X509Certificate(readFileSync(path.join(dir, "c0"))).validTo);
+  } catch {
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const REBUILD = "build FleetDriver again on a Mac with the signing identity";
+
+/** Why a driver signed with this profile will not run on this phone now, or null when it will. */
+export function signingProblem(profile: SigningProfile | null, udid: string, now: Date): string | null {
+  if (!profile || !profile.expires) return `the phone's driver has no readable signing profile; ${REBUILD}`;
+  if (profile.expires <= now) return `the phone's driver was signed until ${profile.expires.toISOString().slice(0, 10)}, which has passed; ${REBUILD}`;
+  if (!profile.everyDevice && !profile.devices.includes(udid)) return `the phone's driver is not signed for this phone; ${REBUILD}`;
+  return null;
+}
+
+/** A question the phone itself is asking, over whatever app is in front: a permission, an update, an account. */
+export type SystemAlert = { title: string; buttons: { label: string; x: number; y: number }[] };
+
+/** The alert in the home screen's tree, which is where iOS draws them, or null. */
+export function alertIn(nodes: A11yNode[]): SystemAlert | null {
+  const at = nodes.findIndex((n) => n.cls === "Alert");
+  if (at < 0) return null;
+  const inside: A11yNode[] = [];
+  for (let i = at + 1; i < nodes.length && nodes[i].depth > nodes[at].depth; i++) inside.push(nodes[i]);
+  const words = inside.filter((n) => n.cls === "StaticText").map((n) => n.label.trim()).filter(Boolean);
+  return {
+    title: nodes[at].label.trim() || words[0] || "",
+    buttons: inside.filter((n) => n.cls === "Button" && n.bounds && n.bounds.w > 0)
+      .map((n) => ({ label: n.label.trim(), x: n.bounds!.x + n.bounds!.w / 2, y: n.bounds!.y + n.bounds!.h / 2 })),
+  };
 }
 
 /** The files whose content decides whether the cached driver build is stale. */
@@ -426,6 +549,12 @@ export type AppleActuatorOptions = {
    * FLEET_APPLE_TEAM_ID. Simulators are unsigned and ignore it.
    */
   teamId?: string;
+  /**
+   * A derived-data folder holding a FleetDriver built on another Mac, for a
+   * host with no signing identity. Default FLEET_DRIVER_PREBUILT. Used for the
+   * kinds of target it holds a driver for; the others are built here as ever.
+   */
+  prebuilt?: string;
 };
 
 type Health = { ok: boolean; platform: string; os: string; scale: number; size: { w: number; h: number } };
@@ -467,7 +596,10 @@ export async function unpackApp(zip: string): Promise<string> {
 
 export class AppleActuator implements Actuator {
   readonly caps: ActuatorCaps;
-  private readonly opts: Required<Omit<AppleActuatorOptions, "port" | "teamId">> & { port?: number; teamId?: string };
+  private readonly opts: Required<Omit<AppleActuatorOptions, "port" | "teamId" | "prebuilt">> & Pick<AppleActuatorOptions, "port" | "teamId" | "prebuilt">;
+  /** The .xctestrun of a driver built elsewhere, once ensureBuilt has settled on it. */
+  private xctestrun: string | null = null;
+  private udid: string | null = null;
   private readonly token = randomBytes(12).toString("hex");
   private child: ChildProcess | null = null;
   private childExit: string | null = null;
@@ -502,6 +634,7 @@ export class AppleActuator implements Actuator {
       derivedRoot: options.derivedRoot ?? path.join(os.homedir(), ".fleet", "explore", "derived"),
       port: options.port,
       teamId: options.teamId ?? process.env.FLEET_APPLE_TEAM_ID,
+      prebuilt: options.prebuilt ?? (process.env.FLEET_DRIVER_PREBUILT || undefined),
     };
   }
 
@@ -520,12 +653,6 @@ export class AppleActuator implements Actuator {
    */
   private signingArgs(): string[] {
     if (isSimulator(this.target)) return [];
-    if (!this.opts.teamId) {
-      throw new Error(
-        `${this.target.id} is a physical device, and the FleetDriver runner has to be signed to run on one. ` +
-        "Set FLEET_APPLE_TEAM_ID (or pass teamId) to the Apple developer team id",
-      );
-    }
     return [
       "-allowProvisioningUpdates",
       "CODE_SIGN_STYLE=Automatic", `DEVELOPMENT_TEAM=${this.opts.teamId}`,
@@ -533,8 +660,44 @@ export class AppleActuator implements Actuator {
     ];
   }
 
-  /** Build the driver into the cache unless the cache is already this source. */
+  /** The UDID xcodebuild knows this target by. A simulator has one name; a phone has two (udidFromDevicectl). */
+  private async hardwareId(): Promise<string> {
+    if (isSimulator(this.target)) return this.target.id;
+    this.udid ??= udidFromDevicectl(await deviceDetails(this.target.id));
+    if (!this.udid) throw new PhoneNotReadyError("the phone did not answer over its cable");
+    return this.udid;
+  }
+
+  /**
+   * Take the driver from FLEET_DRIVER_PREBUILT when it holds one for this kind
+   * of target. Checked here, before xcodebuild, because an expired profile
+   * otherwise shows up minutes later as a runner that never launched.
+   */
+  private async usePrebuilt(): Promise<boolean> {
+    if (!this.opts.prebuilt) return false;
+    const found = prebuiltDriver(this.opts.prebuilt, this.target);
+    if (!found) return false;
+    if (!isSimulator(this.target)) {
+      const file = found.runner && path.join(found.runner, "embedded.mobileprovision");
+      const profile = file && existsSync(file) ? readSigningProfile(readFileSync(file)) : null;
+      const certificate = found.runner && await certificateExpires(found.runner);
+      if (profile?.expires && certificate && certificate < profile.expires) profile.expires = certificate;
+      const problem = signingProblem(profile, await this.hardwareId(), new Date());
+      if (problem) throw new PhoneNotReadyError(problem);
+      this.log(`FleetDriver from ${found.xctestrun}, signed until ${profile!.expires!.toISOString().slice(0, 10)}`);
+    } else {
+      this.log(`FleetDriver from ${found.xctestrun}`);
+    }
+    this.xctestrun = found.xctestrun;
+    return true;
+  }
+
+  /** Build the driver into the cache unless the cache is already this source, or it was built elsewhere. */
   async ensureBuilt(): Promise<void> {
+    if (await this.usePrebuilt()) return;
+    if (!isSimulator(this.target) && !this.opts.teamId) {
+      throw new PhoneNotReadyError("this Mac has no driver for a real phone; set FLEET_DRIVER_PREBUILT to one signed on another Mac, or FLEET_APPLE_TEAM_ID to sign one here");
+    }
     const key = this.derivedData;
     const running = builds.get(key);
     if (running) return running;
@@ -582,6 +745,9 @@ export class AppleActuator implements Actuator {
   /** Build if needed, start the runner, and wait until it answers. */
   async start(): Promise<void> {
     if (this.child) return;
+    // Before the build: a lock is the answer whatever state the driver is in,
+    // and xcodebuild takes minutes to give it.
+    if (await this.locked()) throw new PhoneNotReadyError("the phone is locked");
     await this.ensureBuilt();
     this.port = this.opts.port ?? (isSimulator(this.target) ? await freePort() : 8123);
     const { scheme, onlyTesting } = driverTestFor(this.target);
@@ -592,11 +758,14 @@ export class AppleActuator implements Actuator {
     this.childLog = createWriteStream(this.logFile);
 
     const args = [
-      "test-without-building", "-project", this.opts.projectPath, "-scheme", scheme,
-      "-destination", destinationFor(this.target),
+      "test-without-building",
+      // A driver from elsewhere is named by its own file: with -project,
+      // xcodebuild looks for one built against the SDK of the Xcode here.
+      ...(this.xctestrun ? ["-xctestrun", this.xctestrun] : ["-project", this.opts.projectPath, "-scheme", scheme]),
+      "-destination", destinationFor({ ...this.target, id: await this.hardwareId() }),
       "-derivedDataPath", this.derivedData,
       `-only-testing:${onlyTesting}`,
-      ...(isSimulator(this.target) ? [] : ["-allowProvisioningUpdates"]),
+      ...(isSimulator(this.target) || this.xctestrun ? [] : ["-allowProvisioningUpdates"]),
     ];
     this.log(`starting FleetDriver on ${this.target.id} (port ${this.port}); log ${this.logFile}`);
     const child = spawn("xcodebuild", args, {
@@ -634,6 +803,15 @@ export class AppleActuator implements Actuator {
     const deadline = started + this.opts.startTimeoutMs;
     let lastErr = "";
     while (Date.now() < deadline) {
+      if (!isSimulator(this.target)) {
+        const said = this.tail.find((l) => PHONE_LOCKED.test(l) || AUTOMATION_REFUSED.test(l));
+        if (said) {
+          this.log(`xcodebuild on ${this.target.id}: ${said.trim().slice(0, 300)}`);
+          await this.close();
+          throw new PhoneNotReadyError(PHONE_LOCKED.test(said) ? "the phone is locked"
+            : "the phone would not let a test drive it: it is locked, or it is asking for its passcode to allow UI automation");
+        }
+      }
       if (this.childExit) {
         const tail = this.tail.slice(-15).join("\n");
         if (XCODE_FIRST_LAUNCH.test(this.tail.join("\n"))) {
@@ -693,6 +871,8 @@ export class AppleActuator implements Actuator {
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(o.timeoutMs ?? this.opts.requestTimeoutMs),
+    }).catch((e: Error) => {
+      throw new DriverGoneError(`FleetDriver ${method} ${route}: ${e.message}`);
     });
     if (o.raw && res.ok) return Buffer.from(await res.arrayBuffer());
     const text = await res.text();
@@ -732,8 +912,36 @@ export class AppleActuator implements Actuator {
 
   async launch(appId: string, launchArgs: string[] = []): Promise<void> {
     await this.ensureStarted();
-    await this.call("POST", "/launch", { bundleId: appId, args: launchArgs }, { timeoutMs: 120_000 });
+    // First, so an app that dies while launching is still the one observe() asks about.
     this.appId = appId;
+    await this.call("POST", "/launch", { bundleId: appId, args: launchArgs }, { timeoutMs: 120_000 });
+  }
+
+  /** Close the app. Nothing to do when it is not running. */
+  async terminate(appId: string): Promise<void> {
+    await this.ensureStarted();
+    await this.call("POST", "/terminate", { bundleId: appId }, { timeoutMs: 30_000 });
+  }
+
+  /**
+   * Is a real phone asking for its passcode? False for a simulator, and when
+   * devicectl cannot say: starting the driver is then what finds out.
+   */
+  async locked(): Promise<boolean> {
+    if (isSimulator(this.target)) return false;
+    try {
+      return lockedFromDevicectl(JSON.parse(await devicectlJson(["device", "info", "lockState", "--device", this.target.id]))) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The question the phone is asking over the app, in screenshot pixels, or null. It is not in the app's own tree. */
+  async systemAlert(): Promise<SystemAlert | null> {
+    await this.ensureStarted();
+    const scale = await this.pxScale();
+    const tree = (await this.call("GET", "/tree?bundleId=com.apple.springboard", undefined, { timeoutMs: 30_000 })) as { nodes: DriverNode[] };
+    return alertIn(nodesFromDriver(tree.nodes, scale));
   }
 
   /**
@@ -921,14 +1129,16 @@ export class AppleActuator implements Actuator {
    *
    * Simulator: the simulator's unified log since that moment, read with the
    * same predicate and parser the soak workload uses (parseSimCrashLog), so a
-   * crash counts the same in both. Device: devicectl has no log or crash-report
-   * access, so the answer is an honest "cannot tell" rather than a zero.
+   * crash counts the same in both. Device: the answer is an honest "cannot
+   * tell" rather than a zero. devicectl can list a phone's crash logs
+   * (`device info files --domain-type systemCrashLogs`); reading them is not
+   * built, because nobody has seen how soon a crash shows up there.
    */
   async crashes(appId: string): Promise<CrashReport> {
     if (!isSimulator(this.target)) {
       return {
         count: 0, signatures: [], excerpt: "",
-        problems: ["no crash log access on a physical device via devicectl"],
+        problems: ["crashes are not read from a physical device"],
       };
     }
     const now = new Date();
@@ -983,14 +1193,18 @@ export class AppleActuator implements Actuator {
 /**
  * A physical device's CoreDevice tunnel address. The ONE place the device
  * route is decided, so that when it is first tried on real hardware there is
- * one function to fix. UNVERIFIED (no device attached when written): that
- * devicectl reports the address while xcodebuild holds the device, and that
- * the driver's port is reachable at it -- both are what CoreDevice's tunnel is
- * documented to do, and neither has been seen to happen here.
+ * one function to fix. devicectl does report the address for a cabled iPhone;
+ * UNVERIFIED is that it still does while xcodebuild holds the device, and that
+ * the driver's port is reachable at it, which is what the tunnel is for.
  */
 async function deviceTunnelAddress(udid: string): Promise<string | null> {
+  return tunnelAddressFromDevicectl(await deviceDetails(udid));
+}
+
+/** `devicectl device info details`, or null when it did not answer. */
+async function deviceDetails(id: string): Promise<unknown> {
   try {
-    return tunnelAddressFromDevicectl(JSON.parse(await devicectlJson(["device", "info", "details", "--device", udid])));
+    return JSON.parse(await devicectlJson(["device", "info", "details", "--device", id]));
   } catch {
     return null;
   }

@@ -137,6 +137,16 @@ export function nightBuild(dir: string, name: string): Build | null {
   return sha && existsSync(file) ? { id, commit: sha, at: null, file } : null;
 }
 
+/**
+ * How long a walk waits before it starts, in seconds: until just after midnight when it could still be running then,
+ * else 0. An app says today and yesterday, so a set taken across midnight shows two different days.
+ */
+export function midnightWait(now: Date, minutes: number): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 30);
+  const left = (next.getTime() - now.getTime()) / 1000;
+  return left < minutes * 60 + 30 ? Math.ceil(left) : 0;
+}
+
 export type Decision = { go: boolean; why: string };
 
 /** Whether tonight photographs this build. Two builds of one commit are one set of pictures. */

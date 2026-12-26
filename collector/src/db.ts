@@ -652,7 +652,7 @@ db.exec(`
 // Night QA findings (the explore workload; see src/findings.ts).
 //
 // One row per PROBLEM, not per sighting: the executor computes a fingerprint
-// (app, surface, screen, check, and the message with its numbers stripped) and
+// (what is in one: src/workloads/explore/identity.ts) and
 // the collector upserts on it, so the fourth night that finds the same crash
 // raises seen_count instead of adding a fourth row somebody has to triage.
 //
@@ -702,6 +702,16 @@ CREATE TABLE IF NOT EXISTS findings (
 CREATE INDEX IF NOT EXISTS idx_findings_last_seen ON findings (last_seen DESC);
 CREATE INDEX IF NOT EXISTS idx_findings_app_check ON findings (app, check_name);
 CREATE INDEX IF NOT EXISTS idx_findings_issue ON findings (app, issue_state, issue_at);
+
+-- Other fingerprints a finding is known by. The formula changed on 2026-12-25
+-- and may again; the executor sends the fingerprints a sighting would have had
+-- before, and when one of them is a stored finding the new one is kept here, so
+-- a verdict outlives the formula it was given under.
+CREATE TABLE IF NOT EXISTS finding_fingerprints (
+  fingerprint  TEXT PRIMARY KEY,
+  finding_id   INTEGER NOT NULL,
+  at           TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 -- One row per local day the digest timer has run, sent or not. It is what makes
 -- "once a day" survive a restart: without it a collector restarted at 09:00

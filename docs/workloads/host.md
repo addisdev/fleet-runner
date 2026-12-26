@@ -151,6 +151,117 @@ not resolve build names — the collector owns publish ordering, and a workload
 guessing which artifact "1.4.0" meant could pick a different one than the
 dashboard shows.
 
+## `build-check`
+
+Is this tester build fit to hand to a person? The first two minutes a person
+would spend with it on their own phone, spent by a phone on the shelf instead:
+does it install over the build before it, does it open, does each main tab open,
+and does all of that hold at the largest text size.
+
+```json
+{ "schema": 1, "job_id": "check-1", "workload": "build-check", "executor": "host",
+  "app": { "name": "app-android", "platform": "android", "build": "1.4.0-52", "sha256": "<the build>" },
+  "params": { "app_id": "com.example.app", "previous_sha256": "<the build before it>" },
+  "targets": { "device_id": "<a phone>", "exclusive": true } }
+```
+
+**From Google Play.** A build on a Play testing track is taken from Play, on the
+phone, the way a tester takes it: the app's page, Update, and a wait for the
+version to change. Name the build instead of an artifact:
+
+```json
+{ "schema": 1, "job_id": "check-2", "workload": "build-check", "executor": "host",
+  "params": { "app_id": "com.example.app", "app_name": "Example", "install_from": "play", "version_code": 52 },
+  "targets": { "device_id": "<a phone>", "exclusive": true } }
+```
+
+`app_name` is how the app's title starts there; Install and Update are pressed only
+under it, because a Play page also sells other apps. `store_wait_s` is how long to
+wait for the build before the job is skipped (15 minutes unless it says otherwise;
+`play_wait_s` is its older name).
+
+The phone's Google account has to be among the app's testers. For an app with
+Play's automatic protection this is the only way in: such an app refuses to open
+unless Play installed it, and a job that sideloads one is skipped and says so.
+
+There is no flow to write and no model to ask. The tabs are read from the bar
+along the bottom of the screen (or named with `params.tabs`), and every answer
+comes from the crash log, the app in front, the picture and the tree. The row's
+error is a sentence: `failed at Journal: it crashed (...)`.
+
+**The app stays installed.** The copy left on the phone is the build the next
+check updates from, with whatever account and records it holds. Sign it in once
+and every later check is made over real data. `previous_sha256` is only for a
+phone that does not have the app yet.
+
+**Read the notes with the pass.** `build_check.notes` says what a passing row
+does not cover: a clean install because there was nothing to update from, or an
+app that was signed out, where nothing could be seen to survive. A locked phone,
+an Android too old for the app and a full disk are `skipped`, never a pass.
+
+An app that refuses screenshots (`FLAG_SECURE`) is checked from the phone's own
+description of the screen instead, and the notes say there are no pictures.
+
+### On an iPhone
+
+The same check, the same row and the same sentences, driven through FleetDriver
+([how it works](../explore/surfaces.md#apple-devices-fleetdriver)). A simulator takes a build from the
+artifact store: the `.app`, zipped with `ditto -c -k --keepParent`.
+
+```json
+{ "schema": 1, "job_id": "check-3", "workload": "build-check", "executor": "host",
+  "app": { "name": "app-ios", "platform": "ios", "build": "1.4.0-52", "sha256": "<the zipped .app>" },
+  "params": { "app_id": "com.example.app" },
+  "targets": { "device_id": "<a simulator>", "exclusive": true } }
+```
+
+A build signed for the App Store cannot be put on a real iPhone from a Mac, so there
+it comes from TestFlight:
+
+```json
+{ "schema": 1, "job_id": "check-4", "workload": "build-check", "executor": "host",
+  "params": { "app_id": "com.example.app", "app_name": "Example", "install_from": "testflight",
+              "version": "1.4.0", "build": "52" },
+  "targets": { "device_id": "<an iPhone>", "exclusive": true } }
+```
+
+It opens TestFlight, finds the app's own row by `app_name`, presses Update or Install
+in that row and nowhere else, and waits until the phone reports that version and
+build. `app_name` is the whole name as TestFlight shows it; a subtitle after a colon or a
+dash can be left off. A later build than the one asked for is a skip, not a pass.
+
+**What it leaves to a person.** An invitation, TestFlight's terms, a sign-in and a
+password each end the job as `skipped`, with the reason. So does a screen it cannot
+read, with a picture of it.
+
+**A permission question** from the app under test ("Example" Would Like to Send You
+Notifications) is answered Don't Allow, and the row's notes say so. Any other question
+the phone asks is left alone and the job is skipped.
+
+**What is different from Android:**
+
+- The tabs come from the app's tab bar. An app that draws its own bar needs `params.tabs`.
+- On a simulator a crash is read from the log. On a real iPhone the log is not read, so
+  the row says `the app closed`.
+- The largest text is the phone's own setting on a simulator. Nothing on a Mac can change
+  it on a real iPhone, so the app is launched with
+  `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`, which
+  holds for that launch and leaves the phone as it was. If the text on the first screen did
+  not change size, the notes say so.
+
+**The phone** needs its passcode off (a locked phone is `skipped: the phone is locked`,
+in seconds), Auto-Lock on Never, Developer Mode and UI Automation on, and TestFlight
+signed in with an account among the app's testers. The Mac needs a FleetDriver signed for
+that phone; see [a driver for a real iPhone](../deploy/ios-executor.md#a-driver-for-a-real-iphone).
+
+!!! warning "Not proven yet"
+    Everything up to TestFlight has been run on an iOS 27.2 simulator, and the locked
+    answer on a real iPhone. No lab phone is signed in to TestFlight yet. The TestFlight
+    steps have been run only against a stand-in app, drawn from what TestFlight looks like,
+    so the first real run may well be a skip with a picture. Also unproven on a real phone: FleetDriver answering this
+    workload over the cable, starting with the screen dark, and how long TestFlight takes to
+    offer a new build.
+
 ## `size-report`
 
 The cheapest workload here. No device, no install, no toolchain: it fetches an
@@ -274,6 +385,9 @@ from that set is not a screen the app lost.
   process holds one of its `ports`.
 - **`minutes` is a hard limit**, the build included. A walk past it is stopped
   with everything it started, and the pictures it had are kept.
+- **A set shows one day.** A walk that could still be running at midnight lets
+  the other apps go first, then starts just after midnight. Until then the job
+  sleeps, so the queue's `max_minutes` has to cover that wait too.
 - **`until` ends a walk early, as finished**, at the first line of its output
   that matches: a walk's later parts can cost more than they show every build.
   `give_up` ends it as failed.

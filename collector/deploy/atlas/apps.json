@@ -12,7 +12,7 @@
       "trigger": { "kind": "tester-build", "repo": "addisdev/homelake", "workflow": "ios-release.yml" },
       "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
       "runtime": "iOS",
-      "minutes": 20,
+      "minutes": 30,
       "min_pictures": 25,
       "walk": {
         "recipe": "lab/atlas/homelake.json",

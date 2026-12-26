@@ -30,6 +30,7 @@ And the weekly mission bench:
 | `findings_per_night` | 5 | New findings filed per app per night (0 to 50) |
 | `replay_attempts` | 2 | Clean-install replays per candidate (1 to 5) |
 | `confirm_per_mission` | 6 | Candidates replayed per mission, worst first |
+| `confirm_checks` | every check | Replay only candidates of these checks, e.g. `["goal"]` |
 | `conditions` | `["baseline"]` | Rotated across the night's missions; see [below](#conditions) |
 | `changed` | | `{repo, since}` reads `git log` (`since` is a sha or a git date, default `24 hours ago`); `{files: [...]}` takes a list. Puts matching cards first |
 | `previous_app` | | `{sha256, build?}` of the previous build; each reproduced finding is replayed on it too |
@@ -119,6 +120,7 @@ the judge which language to expect, so English left in a Spanish build is a
 | `FLEET_TVLOOP_DIR` | `~/tvloop` | A built tvloop checkout, for Rokus |
 | `FLEET_IOS_PROJECT` | the repo's `runner-ios/FleetRunner.xcodeproj` | For FleetDriver |
 | `FLEET_APPLE_TEAM_ID` | | Signing FleetDriver for a physical Apple device |
+| `FLEET_DRIVER_PREBUILT` | | A derived-data folder with a FleetDriver [built and signed on another Mac](../deploy/ios-executor.md#a-driver-for-a-real-iphone) |
 | `MAESTRO_BIN` · `ADB_BIN` | `~/.maestro/bin/maestro` · `adb` | |
 
 When `warden` (Load Warden) is on the PATH, each mission first waits for room
@@ -158,6 +160,10 @@ with no tool call), whose end state is the agent's failure, not the app's; as
 a bench card that one still counts as failed. A failed job's own error is the failing device's reason, not
 "see their rows".
 
+Two more fields appear only when they apply: `crashes`, how many times the app
+crashed, and `goal_replays`, `{attempts, reproduced}`: how often a goal verdict
+of "not met" came back when the walk was replayed from a clean install.
+
 **A model unloaded mid-night is loaded again.** When the model server answers
 that it has no model by that name (`Invalid model identifier`, `Model is
 unloaded.`), the workload runs the night command's warm-up again (it is handed
@@ -195,6 +201,7 @@ which is why the note is there and not in a field nothing reads.
 |---|---|
 | `explore-run-<job>-<mission>.json` | The mission's full trajectory: every step's calls, actions, refusals, checks, model latency and tokens |
 | `explore-run-<job>-<mission>.html` | A contact sheet of every step, self-contained |
+| `explore-run-<job>-<mission>-final.png` | The final screen at full size: the picture the judge read. Not for a mission that was cut off |
 | `explore-run-<job>-<device>-missions.json` | The per-mission summary |
 | `explore-finding-<fp>.png` | The screenshot when the finding happened |
 | `explore-finding-<fp>.html` | A contact sheet of the twelve steps that led there |
@@ -230,8 +237,9 @@ the harness's night queue runs `scripts/explore-night.ts` from the manifests in
 
 | Night job | Priority | Spec |
 |---|---|---|
-| `fleet-explore-builds` | 19 | none: `deploy/explore/nightly-builds.sh` builds GreenFolio iOS and Dozehound tvOS from `origin/develop` and uploads them |
-| `fleet-explore` | 20 | `explore-garden-ultra.json`, the bug garden on the Android emulator |
+| `fleet-explore-builds` | 19 | none: `deploy/explore/nightly-builds.sh` builds GreenFolio iOS, Dozehound tvOS, Jerv Android and Aliquant Android from `origin/develop` and uploads them |
+| `fleet-explore` | 20 | `explore-garden-ultra.json`, the bug garden on the Android emulator, on Sundays |
+| `fleet-explore-android` | 21 | `explore-jerv-android-ultra.json` and `explore-aliquant-android-ultra.json`, 35 minutes each on the Android emulator, Monday to Saturday in the time the bug garden used to take. Both builds can reach no backend and use no account |
 | `fleet-explore-tv` | 85 | `explore-dozehound-tvos-ultra.json` and the two tvOS bench specs, on a tvOS simulator |
 | `fleet-explore-homelake` | 81 | `explore-homelake-android-ultra.json`, the HomeLake `.dev` debug build (uploaded by HomeLake's own `phone-first-run` night at 80) on the Android emulator, 100 minutes at most |
 | `fleet-explore-apple` | 86 | `explore-greenfolio-ios-ultra.json`, on an iOS simulator |
@@ -250,8 +258,8 @@ queue's, outside this repository: on 10-14 `fleet-explore-builds` and
 `explore-night.ts` controls is what happens **once admitted**, and it checks
 the cheap things first:
 
-1. **Is there a build to test?** With `--fresh-build` (the Apple and TV
-   nights), each spec asking for `"sha256": "latest"` needs a build the brain
+1. **Is there a build to test?** With `--fresh-build` (the Apple, TV
+   and Android app nights), each spec asking for `"sha256": "latest"` needs a build the brain
    shows as published tonight (since noon of the night's date).
    `nightly-builds.sh` uploads an unchanged build again for exactly this. If
    there is none, the job is posted to the brain as a skip, `skipped: no

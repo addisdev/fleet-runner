@@ -8,12 +8,15 @@
  * be wrong in a way a simulator run would not show (a 3x phone and a 2x TV
  * disagree about scale; a device route that has never carried a request).
  */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { A11yNode } from "../../../a11y-tree.js";
 import { ALL_KEYS } from "../types.js";
 import {
-  FOREGROUND_OTHER, buildDestinationFor, capsFor, destinationFor, dpadPressesForScroll, driverTestFor,
-  focusLine, keyboardShown, logStartArg, nodesFromDriver, pixelsPerPoint, pngSize, pressButtonFor,
-  pxToPt, scrollSwipe, sourceHash, tunnelAddressFromDevicectl, urlHost, type DriverNode,
+  FOREGROUND_OTHER, PHONE_LOCKED, alertIn, buildDestinationFor, capsFor, destinationFor, dpadPressesForScroll, driverTestFor,
+  focusLine, keyboardShown, lockedFromDevicectl, logStartArg, nodesFromDriver, pixelsPerPoint, pngSize, prebuiltDriver, pressButtonFor,
+  pxToPt, readSigningProfile, scrollSwipe, signingProblem, sourceHash, tunnelAddressFromDevicectl, udidFromDevicectl, urlHost, type DriverNode,
 } from "./apple.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
@@ -191,4 +194,42 @@ export async function runAppleActuatorChecks(check: Check): Promise<void> {
   check("apple: a new Xcode rebuilds", a !== d);
   check("apple: log show start is local wall-clock time",
     logStartArg(new Date(2026, 9, 2, 7, 5, 9)) === "2026-10-02 07:05:09");
+
+  // --- a real phone: names, lock, signing ---------------------------------
+  const answer = { result: { hardwareProperties: { udid: "00008140-000A" }, connectionProperties: { tunnelIPAddress: "fd00::1" } } };
+  check("apple: a phone's UDID, which is not devicectl's identifier", udidFromDevicectl(answer) === "00008140-000A" && udidFromDevicectl(null) === null);
+  check("apple: a locked phone", lockedFromDevicectl({ result: { passcodeRequired: true, unlockedSinceBoot: true } }) === true);
+  check("apple: an open phone, and one that did not say", lockedFromDevicectl({ result: { passcodeRequired: false } }) === false && lockedFromDevicectl({}) === null);
+  check("apple: xcodebuild's words for a locked phone",
+    PHONE_LOCKED.test('Error Domain=com.apple.dt.deviceprep Code=-3 "Unlock Test iPhone to Continue" UserInfo={') &&
+    PHONE_LOCKED.test("Xcode cannot launch FleetDriverUITests on Test iPhone because the device is locked."));
+  check("apple: an ordinary line is not a locked phone", !PHONE_LOCKED.test("Test Suite 'Selected tests' started") && !PHONE_LOCKED.test("FLEET-DRIVER-READY port=8123"));
+
+  const mobileprovision = (body: string) => Buffer.from(`0\x82junk<?xml version="1.0"?><plist version="1.0"><dict>${body}</dict></plist>\x00\xffmore`, "latin1");
+  const team = readSigningProfile(mobileprovision("<key>ExpirationDate</key>\n\t<date>2027-08-20T15:44:00Z</date><key>ProvisionedDevices</key><array><string>00008140-000A</string><string>00008101-000B</string></array>"));
+  check("apple: a profile's date and phones", team?.expires?.toISOString() === "2027-08-20T15:44:00.000Z" && team.devices.length === 2, JSON.stringify(team));
+  const day = new Date("2027-01-01T00:00:00Z");
+  check("apple: a driver signed for this phone will do", signingProblem(team, "00008140-000A", day) === null);
+  check("apple: an expired one says when", /signed until 2027-08-20/.test(signingProblem(team, "00008140-000A", new Date("2027-09-01T00:00:00Z")) ?? ""));
+  check("apple: one signed for other phones", /not signed for this phone/.test(signingProblem(team, "00008150-000C", day) ?? ""));
+  check("apple: one with no profile", /no readable signing profile/.test(signingProblem(readSigningProfile(Buffer.from("nothing")), "00008140-000A", day) ?? ""));
+
+  const derived = mkdtempSync(path.join(os.tmpdir(), "fleet-prebuilt-"));
+  try {
+    const products = path.join(derived, "Build", "Products");
+    mkdirSync(path.join(products, "Debug-iphoneos", "FleetDriverUITests-Runner.app"), { recursive: true });
+    writeFileSync(path.join(products, "FleetDriver_iphoneos27.2-arm64.xctestrun"), "");
+    const real = prebuiltDriver(derived, { platform: "ios", kind: "device" });
+    check("apple: a driver built elsewhere is found", real?.xctestrun.endsWith("iphoneos27.2-arm64.xctestrun") === true && real.runner?.endsWith("-Runner.app") === true);
+    check("apple: and is not used for another kind of target",
+      prebuiltDriver(derived, { platform: "ios", kind: "simulator" }) === null && prebuiltDriver(derived, { platform: "tvos", kind: "device" }) === null);
+    check("apple: a folder that is not there holds none", prebuiltDriver(path.join(derived, "no"), { platform: "ios", kind: "device" }) === null);
+  } finally {
+    rmSync(derived, { recursive: true, force: true });
+  }
+
+  const drawn = (cls: string, label: string, depth: number): A11yNode => ({ cls, label, text: "", id: "", value: "", tappable: false, enabled: true, bounds: { x: 10, y: 20, w: 100, h: 40 }, depth });
+  const asked = alertIn([drawn("Application", "", 0), drawn("Alert", "“Demo” Would Like to Send You Notifications", 5), drawn("StaticText", "Notifications may include alerts", 7), drawn("Button", "Don’t Allow", 8), drawn("Button", "Allow", 8), drawn("Button", "Search", 4)]);
+  check("apple: a question over the app, and only its own buttons", asked?.title.startsWith("“Demo”") === true && asked.buttons.map((b) => b.label).join() === "Don’t Allow,Allow", JSON.stringify(asked));
+  check("apple: a home screen with no question", alertIn([drawn("Application", "", 0), drawn("Button", "Search", 4)]) === null);
 }

@@ -182,6 +182,10 @@ step("every workload has an icon");
 step("example job specs validate");
 if (!(await run(process.execPath, [TSX, "scripts/check-examples.ts"]))) failed = true;
 
+// Nothing reaches GitHub, a phone or a model: all three are fakes.
+step("owed lines: a pull request's words to one answer, with a picture");
+if (!(await run(process.execPath, [TSX, "scripts/check-owed-lines.ts"]))) failed = true;
+
 step("metric names match the schema");
 if (!(await run(process.execPath, [TSX, "scripts/check-metrics.ts"]))) failed = true;
 
@@ -211,6 +215,9 @@ if (!(await run(process.execPath, [TSX, "scripts/check-device-art.ts"]))) failed
 // fake model server; it needs no collector, so it runs before one is started.
 step("explore: leash, checks and a fake mission");
 if (!(await run(process.execPath, [TSX, "scripts/check-explore.ts"]))) failed = true;
+
+step("explore: a nightly Android build that could reach a backend is refused");
+if (!(await run(process.execPath, [TSX, "scripts/check-night-android.ts"]))) failed = true;
 
 // openapi.json and the generated client are committed, so a route change that
 // was not regenerated shows up here instead of in a caller's 400.

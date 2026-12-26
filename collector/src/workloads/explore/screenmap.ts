@@ -4,9 +4,12 @@
  * A screen's identity is what is ON it structurally -- the ids and classes of
  * its controls and its short static labels -- not what it looks like. A plant
  * list with three plants and a plant list with thirty are the same screen; a
- * clock ticking in the corner does not make a new one. Two observations are the
- * same screen when their token sets overlap by at least 60% (Jaccard), and the
- * picture hash decides only when there is no tree to read.
+ * clock ticking in the corner does not make a new one. What was typed into a
+ * field, the keyboard, the system's own bars and a picture's dark or light
+ * variant are left out for the same reason. Two observations are the same screen
+ * when their token sets overlap by at least 60% (Jaccard), and the picture hash
+ * decides only when there is no tree to read. Further down a page that was only
+ * scrolled is still that screen.
  *
  * What the map is for:
  *
@@ -34,6 +37,8 @@ export type ScreenEntry = {
   visits: number;
   /** Nights (job ids) the screen was seen on; capped. */
   nights: string[];
+  /** Ids of entries that turned out to be this screen: findings are filed under them. */
+  aliases?: string[];
 };
 
 type MapFile = { version: 1; app: string; screens: ScreenEntry[] };
@@ -41,13 +46,16 @@ type MapFile = { version: 1; app: string; screens: ScreenEntry[] };
 const STATE_DIR = process.env.FLEET_STATE_DIR ?? path.join(os.homedir(), ".fleet");
 
 /**
- * The app's own nodes: without the on-screen keyboard and without scroll bars.
+ * The app's own nodes: without the on-screen keyboard, scroll bars, the status
+ * bar, the menu iOS floats over a text field, and Safari's toolbar around a web
+ * page opened in the app.
  *
- * iOS puts both in the app's tree. The keyboard made one form two screens (the
+ * iOS puts them all in the app's tree. The keyboard made one form two screens (the
  * GreenFolio sign-in form with and without it, so each of its bugs was filed
  * twice), and its autofill key was filed as the app's unlabelled control. A
  * scroll bar is an element whose VALUE is how far the list is scrolled ("24%"),
- * which read as text. Android's dump has neither, so nothing changes there.
+ * which read as text. Android's dump has none of
+ * them, so nothing changes there.
  *
  * The list is in document order with depths, so a subtree is the run of deeper
  * nodes that follows its root.
@@ -55,10 +63,12 @@ const STATE_DIR = process.env.FLEET_STATE_DIR ?? path.join(os.homedir(), ".fleet
 export function appNodes(nodes: A11yNode[]): A11yNode[] {
   const out: A11yNode[] = [];
   let skip = -1;
+  const safari = nodes.some((n) => SAFARI.test(n.id));
   for (const n of nodes) {
     if (skip >= 0 && n.depth > skip) continue;
     skip = -1;
-    if (isKeyboardRoot(n) || isScrollBar(n)) { skip = n.depth; continue; }
+    if (isKeyboardRoot(n) || isScrollBar(n) || isStatusBar(n) || isEditMenu(n) || /^kb-/.test(n.id)) { skip = n.depth; continue; }
+    if (safari && (SAFARI.test(n.id) || SAFARI_BUTTON.test(n.id))) { skip = n.depth; continue; }
     if (n.bounds && KEYBOARD_KEYS.has(n.id) && /^(Button|Key)$/.test(n.cls)) { skip = n.depth; continue; }
     out.push(n);
   }
@@ -66,9 +76,22 @@ export function appNodes(nodes: A11yNode[]): A11yNode[] {
 }
 
 /** The keyboard, its suggestion bar, and the keys iOS draws beside it. */
-const isKeyboardRoot = (n: A11yNode) => n.cls === "Keyboard" || /^(inputView|SystemInputAssistantView|UIKeyboardLayoutStar Preview)$/.test(n.id);
+export const isKeyboardRoot = (n: A11yNode) => n.cls === "Keyboard" || /^(inputView|SystemInputAssistantView|UIKeyboardLayoutStar Preview)$/.test(n.id);
 const KEYBOARD_KEYS = new Set(["dictation"]);
 const isScrollBar = (n: A11yNode) => /^(vertical|horizontal) scroll bar\b/i.test(n.label);
+const isStatusBar = (n: A11yNode) => n.cls === "StatusBar";
+/** The bubble over a text field. Only its own words: an app's menu has MenuItems too. */
+const isEditMenu = (n: A11yNode) => (n.cls === "MenuItem" && /^(cut|copy|paste|select( all)?|look up|translate|search web|autofill)$/i.test(n.label.trim()))
+  || (/^(Button|Menu|MenuItem|Other)$/.test(n.cls) && /^autofill$/i.test(n.label.trim()));
+/** What only an in-app Safari page has, and the buttons that are Safari's when it is there. */
+const SAFARI = /^(TopBrowserBar|BottomBrowserToolbar|OpenInSafariButton|CapsuleViewController)$/;
+const SAFARI_BUTTON = /^(URL|ReloadButton|StopReloadButton|PageFormatMenuButton|ShareButton|BackButton|ForwardButton|TabBarItemTitle)$/;
+
+/** Holds what a person types. "TextView" bare is iOS's; Android's TextView is a label. */
+const isField = (n: A11yNode) => /(EditText|TextField|SearchField)$/.test(n.cls) || /^(XCUIElementType)?TextView$/.test(n.cls);
+const isPicture = (n: A11yNode) => /Image(View)?$/.test(n.cls);
+/** `logo-dark` and `logo-light` are one picture. */
+const withoutTheme = (s: string) => s.replace(/(?<=[a-z0-9])[-_. ]?(?:(?<=[-_. ])(?:dark|light)|(?:Dark|Light))$/, "");
 
 /**
  * A reading rather than a title: a percentage, a time, an amount, a duration.
@@ -92,11 +115,12 @@ export function isReading(s: string): boolean {
 export function screenTokens(nodes: A11yNode[]): string[] {
   const out = new Set<string>();
   for (const n of appNodes(nodes)) {
-    if (n.id) out.add(`id:${n.id.split("/").pop()}`);
+    if (n.id) out.add(`id:${withoutTheme(n.id.split("/").pop()!)}`);
     const cls = (n.cls.split(".").pop() ?? "").replace(/^XCUIElementType/, "");
     if (n.tappable && cls) out.add(`tap:${cls}`);
-    for (const t of [n.text, n.label]) {
-      const s = t.trim();
+    // A field's text is what was typed, or the hint that typing replaced.
+    for (const t of [isField(n) ? "" : n.text, n.label]) {
+      const s = isPicture(n) ? withoutTheme(t.trim()) : t.trim();
       if (s.length < 2 || s.length > 32) continue;
       if (/\d/.test(s)) continue;
       out.add(`t:${s.toLowerCase()}`);
@@ -116,20 +140,46 @@ export function jaccard(a: string[], b: string[]): number {
 /**
  * A readable name: the most title-like text near the top of the screen.
  *
- * Largest text height in the top quarter wins, which in practice is the app
- * bar title. Falls back to the first short label anywhere, then to the id.
- * Scroll bars, the status bar, the keyboard and bare readings are never a name.
+ * Plain text comes before pictures and controls, or a sign-in screen is called
+ * after its logo ("AppMark") or its biggest button. Among equals the largest in
+ * the top quarter wins, which in practice is the app bar title. Falls back to
+ * the first short label anywhere, then to the id. Scroll bars, the status bar,
+ * the keyboard, bare readings and what is typed in a field are never a name.
  */
 export function screenName(nodes: A11yNode[] | null, height: number, fallback: string): string {
-  if (!nodes) return fallback;
-  const named = appNodes(nodes).filter((n) => n.cls !== "StatusBar" && !isReading(n.text || n.label));
-  const candidates = named.filter((n) => n.bounds && (n.text || n.label)
-    && n.bounds.y < height * 0.25 && n.bounds.y > height * 0.02
-    && (n.text || n.label).trim().length >= 2 && (n.text || n.label).trim().length <= 40
-    && !/^\d+[:.]\d+/.test((n.text || n.label).trim()));
-  candidates.sort((a, b) => b.bounds!.h - a.bounds!.h || a.bounds!.y - b.bounds!.y);
-  const pick = candidates[0] ?? named.find((n) => (n.text || n.label).trim().length >= 3 && (n.text || n.label).trim().length <= 40);
-  return pick ? (pick.text || pick.label).trim() : fallback;
+  return titleOf(nodes, height)?.name ?? fallback;
+}
+
+function titleOf(all: A11yNode[] | null, height: number): { name: string; plain: boolean } | null {
+  if (!all) return null;
+  const nodes = appNodes(all);
+  const plain = plainText(nodes);
+  const say = (n: A11yNode) => (n.text || n.label).trim();
+  const named = nodes.filter((n) => !isField(n) && !isReading(say(n)));
+  const candidates = named.filter((n) => n.bounds && n.bounds.y < height * 0.25 && n.bounds.y > height * 0.02
+    && say(n).length >= 2 && say(n).length <= 40 && !/^\d+[:.]\d+/.test(say(n)));
+  candidates.sort((a, b) => Number(plain.has(b)) - Number(plain.has(a)) || b.bounds!.h - a.bounds!.h || a.bounds!.y - b.bounds!.y);
+  const pick = candidates[0] ?? named.find((n) => say(n).length >= 3 && say(n).length <= 40);
+  return pick ? { name: say(pick), plain: plain.has(pick) } : null;
+}
+
+/** The nodes that are neither a control, nor inside one, nor a picture. */
+function plainText(nodes: A11yNode[]): Set<A11yNode> {
+  const out = new Set<A11yNode>();
+  let control = -1;
+  for (const n of nodes) {
+    if (control >= 0 && n.depth > control) continue;
+    control = n.tappable ? n.depth : -1;
+    if (!n.tappable && !isPicture(n)) out.add(n);
+  }
+  return out;
+}
+
+/** Whether `name` is a control's or a picture's on this screen and nobody else's. */
+function borrowedName(nodes: A11yNode[], name: string): boolean {
+  const own = appNodes(nodes), plain = plainText(own);
+  const with_ = own.filter((n) => [n.text, n.label].some((t) => t.trim() === name));
+  return with_.length > 0 && !with_.some((n) => plain.has(n));
 }
 
 export class ScreenMap {
@@ -147,6 +197,7 @@ export class ScreenMap {
       try {
         const parsed = JSON.parse(readFileSync(this.file, "utf8")) as MapFile;
         if (parsed.version === 1 && Array.isArray(parsed.screens)) this.data = parsed;
+        this.fold();
       } catch { /* a corrupt map is rebuilt; it is a cache of observations, not a record */ }
     }
   }
@@ -154,10 +205,42 @@ export class ScreenMap {
   get size() { return this.data.screens.length; }
 
   /**
+   * Entries that are one screen, made one. Earlier versions counted typed text
+   * and dark pictures, so an old map can hold a screen several times and each
+   * night's findings went to whichever matched best. The oldest id stays and
+   * the others become its aliases. At 80% overlap, well above what `identify`
+   * calls the same screen.
+   */
+  private fold() {
+    const kept: ScreenEntry[] = [];
+    for (const s of this.data.screens) {
+      s.tokens = [...new Set(s.tokens.filter((t) => !/^t:\S+@\S+$/.test(t)).map((t) => (t.startsWith("id:") ? withoutTheme(t) : t)))].sort();
+      const twin = s.tokens.length >= 4 ? kept.find((k) => jaccard(k.tokens, s.tokens) >= 0.8) : undefined;
+      if (!twin) { kept.push(s); continue; }
+      twin.aliases = [...new Set([...(twin.aliases ?? []), s.id, ...(s.aliases ?? [])])];
+      twin.visits += s.visits;
+      if (s.lastSeen > twin.lastSeen) twin.lastSeen = s.lastSeen;
+      twin.nights = [...new Set([...twin.nights, ...s.nights])].slice(-30);
+      this.dirty = true;
+    }
+    this.data.screens = kept;
+  }
+
+  private last: { entry: ScreenEntry; tokens: string[] } | null = null;
+  /** Parts of a screen reached by scrolling, by screen id: what was on each. */
+  private parts = new Map<string, string[][]>();
+
+  /**
    * Which screen this is; adds it to the map when it is new.
    * `newEver` is new to the map; `newThisRun` is new tonight.
+   *
+   * `continues` says that since the last look the page was only scrolled or
+   * typed on. A look that would otherwise be a new screen is then the same one,
+   * as long as something of the last look is still there. `look` names the part
+   * of the screen: the id itself, or the id and a number further down a page,
+   * so that each part is still checked once.
    */
-  identify(nodes: A11yNode[] | null, hash: string, height: number, night: string): { entry: ScreenEntry; newEver: boolean; newThisRun: boolean } {
+  identify(nodes: A11yNode[] | null, hash: string, height: number, night: string, continues = false): { entry: ScreenEntry; newEver: boolean; newThisRun: boolean; look: string; newPart: boolean } {
     const tokens = nodes ? screenTokens(nodes) : [];
     let best: ScreenEntry | null = null, bestScore = 0;
     for (const s of this.data.screens) {
@@ -167,8 +250,15 @@ export class ScreenMap {
       if (score > bestScore) { bestScore = score; best = s; }
     }
     const now = new Date().toISOString();
-    let newEver = false;
-    if (!best || bestScore < 0.6) {
+    let newEver = false, part = 0, newPart = false;
+    if (continues && bestScore < 0.6 && tokens.length && this.last && jaccard(tokens, this.last.tokens) >= 0.3) {
+      best = this.last.entry;
+      const seen = this.parts.get(best.id) ?? [];
+      const at = seen.findIndex((t) => jaccard(t, tokens) >= 0.6);
+      newPart = at < 0;
+      part = (newPart ? seen.push(tokens) : at + 1);
+      this.parts.set(best.id, seen);
+    } else if (!best || bestScore < 0.6) {
       newEver = true;
       const id = createHash("sha1").update(tokens.join("|") || hash).digest("hex").slice(0, 10);
       best = { id, name: screenName(nodes, height, `screen ${id.slice(0, 4)}`), tokens, hash, firstSeen: now, lastSeen: now, visits: 0, nights: [] };
@@ -181,13 +271,19 @@ export class ScreenMap {
     // A name an earlier version took from a scroll bar ("24%") is replaced the
     // next time the screen is seen; the id, which findings are keyed by, stays.
     if (nodes && isReading(best.name)) best.name = screenName(nodes, height, `screen ${best.id.slice(0, 4)}`);
+    const newThisRun = !this.seenThisRun.includes(best.id);
+    // A name an earlier version took from the logo or a button, once a night.
+    if (nodes && newThisRun && !newEver && borrowedName(nodes, best.name)) {
+      const title = titleOf(nodes, height);
+      if (title?.plain) best.name = title.name;
+    }
     best.visits++;
     best.lastSeen = now;
     if (!best.nights.includes(night)) best.nights = [...best.nights, night].slice(-30);
-    const newThisRun = !this.seenThisRun.includes(best.id);
     if (newThisRun) this.seenThisRun.push(best.id);
     this.dirty = true;
-    return { entry: best, newEver, newThisRun };
+    this.last = { entry: best, tokens };
+    return { entry: best, newEver, newThisRun, look: part ? `${best.id}~${part}` : best.id, newPart };
   }
 
   private looked = new Set<string>();
@@ -207,7 +303,18 @@ export class ScreenMap {
   }
 
   byId(id: string): ScreenEntry | undefined {
-    return this.data.screens.find((s) => s.id === id);
+    return this.data.screens.find((s) => s.id === id) ?? this.data.screens.find((s) => s.aliases?.includes(id));
+  }
+
+  /** Every id this screen has had. */
+  sameAs(id: string): string[] {
+    const s = this.byId(id);
+    return s ? [s.id, ...(s.aliases ?? [])] : [id];
+  }
+
+  /** Every screen id there is or was, the latest seen first. */
+  ids(): string[] {
+    return [...this.data.screens].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)).flatMap((s) => [s.id, ...(s.aliases ?? [])]);
   }
 
   /** Written atomically, so a killed executor cannot leave half a map. */

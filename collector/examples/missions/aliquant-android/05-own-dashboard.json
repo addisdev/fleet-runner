@@ -1,0 +1,13 @@
+{
+  "id": "aliquant-own-dashboard",
+  "app": "aliquant-android",
+  "title": "A page of my own",
+  "persona": "Someone who likes to arrange things and wants a page with only their net worth on it.",
+  "goal": "On Home, find Dashboards and make a new, empty one. Add the tile Net worth to it, finish editing, then go back to the list of dashboards and open the new one again.",
+  "success": "The new dashboard is in the list, and opens with a net worth tile that has a number or a chart in it.",
+  "budget": { "steps": 45, "minutes": 25 },
+  "surfaces": ["touch"],
+  "screens": ["HomeScreen", "DashboardsScreen", "DashboardScreen", "TilePicker"],
+  "setup_flow": "aliquant-android/enter-example.yaml",
+  "block": ["\\bcreate (an |your )?account\\b", "\\bconnect a bank\\b", "\\bbank sync\\b", "\\bshare\\b", "\\bsend\\b", "\\breport a problem\\b", "\\bfeedback\\b"]
+}

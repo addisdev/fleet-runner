@@ -211,6 +211,31 @@
         }
       }
     },
+    "build_check": {
+      "type": "object",
+      "description": "build-check: a tester build tried on a phone. problems is empty when it passed; notes say what the pass does not cover (a clean install, a signed-out app), and must be read with it.",
+      "properties": {
+        "stage": { "enum": ["install-previous", "before", "install", "open", "tabs", "large-text", "done"], "description": "How far it got" },
+        "updated": { "type": "boolean", "description": "True only when an older build was on the phone and this one replaced it" },
+        "from_version": { "type": "string" },
+        "to_version": { "type": "string" },
+        "tabs": { "type": "array", "items": { "type": "string" }, "description": "The main tabs that were opened, by name" },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stage": { "type": "string" },
+              "screen": { "type": "string" },
+              "kind": { "enum": ["crash", "blank", "left_app", "tab_missing", "data_lost", "install"] },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "shots": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Screen name to the sha256 of its picture; crash_log is text" }
+      }
+    },
     "artifacts": {
       "type": "array",
       "items": { "type": "string" },

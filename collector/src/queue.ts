@@ -133,7 +133,7 @@ export const WORKLOADS = new Set([
   // how fast it arrived.
   "llm-eval",
   // Wave 7: the app under test, from angles a pass/fail suite does not cover.
-  "size-report", "upgrade-test",
+  "size-report", "upgrade-test", "build-check",
   // The brain reaching the device, for every screen with no keyboard worth
   // using. See src/workloads/enrol/.
   "enrol",

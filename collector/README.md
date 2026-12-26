@@ -89,6 +89,7 @@ so it never touches a real fleet's history.
 | `locale-shots` | host | A screenshot flow under every locale, including RTL, bundled as a store-ready contact sheet |
 | `app-soak` / `a11y-audit` | host | Memory, jank and crashes over hours; and the accessibility tree diffed against a baseline at the largest dynamic type |
 | `upgrade-test` | host | Install the version users have, seed it, upgrade **in place**, and check the data survived. The path a clean-install suite never covers, and the one that loses people |
+| `build-check` | host | Put a tester build on a real phone, open it, visit each main tab, again at the largest text size, and say in one sentence whether it works |
 | `size-report` | host | What a user downloads, what lands on the device, and which parts are big — per ABI, on every push, so the trend exists when somebody finally asks |
 | `llm-eval` | machine | Scores what a device generated against an eval set — exact, regex, JSON-shape and model-judged rules — so a quantisation is measured for whether it is still RIGHT, not only how fast it is wrong |
 | `self-check` | host, machine | The fleet inspects its own hosts: disk, tool versions, clock drift, agents actually loaded |
@@ -99,7 +100,7 @@ so it never touches a real fleet's history.
 | `model-convert` / `dataset-prep` | machine | A checkpoint into GGUF, Core ML or TFLite; an eval set that carries its licence and source |
 | `serve` / `shell` | machine | Host a model for the length of a lease; run a script whose hash the machine's owner pinned by hand |
 
-That is all <!-- count:workloads -->35 shipped workloads. `GET /api/v1/workloads` (or `fleetr
+That is all <!-- count:workloads -->36 shipped workloads. `GET /api/v1/workloads` (or `fleetr
 workloads`) lists them with their params and an example spec, plus anything a
 registered agent declares that the collector does not know.
 

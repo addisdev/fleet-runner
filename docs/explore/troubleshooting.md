@@ -160,13 +160,14 @@ starts with `fleet-`.
 
 - The first start of a runner on a simulator can take a minute; the actuator
   waits five.
-- The iOS 27 simulator runtime aborts XCUITest runners on this Mac; use a 26.x
-  simulator.
+- An iOS 27.0 simulator runtime aborted XCUITest runners. 27.2 with Xcode 27.2 does not.
 - If two processes build the driver at once into the same derived-data folder,
   one of them fails. Builds are deduplicated within one executor process, not
   across processes.
-- On a physical device the runner must be signed (`FLEET_APPLE_TEAM_ID`). That
-  path has never carried a request.
+- On a physical device the runner must be
+  [signed](../deploy/ios-executor.md#a-driver-for-a-real-iphone). A locked phone, a driver
+  whose signature has run out and one signed for other phones each end the job at once, in
+  those words.
 
 ## The Roku actuator says tvloop is missing
 
@@ -184,6 +185,6 @@ password in the Keychain (`fleet-roku-dev` / `rokudev`).
 
 It cannot come back as a new finding: repeats merge on the fingerprint and the
 verdict is never touched. If a near-identical one appears as new, its
-fingerprint differs: a different screen, check, or message after numbers and
-ids are stripped. Mark it **Duplicate** of the first; once ten verdicts in its
+fingerprint differs: a different screen, check, condition or control
+([what counts as the same](findings.md#one-finding-per-defect)). Mark it **Duplicate** of the first; once ten verdicts in its
 class are mostly misses, the class switches itself off.

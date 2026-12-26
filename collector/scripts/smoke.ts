@@ -34,9 +34,11 @@ import { runColdStartChecks } from "../src/workloads/cold-start/cold-start.test.
 import { runAtlasChecks } from "../src/workloads/atlas/atlas.test.js";
 import { runAtlasNightChecks } from "../src/workloads/atlas/night.test.js";
 import { runFindingsChecks } from "../src/findings.test.js";
+import { runFindingGroupStoreChecks } from "../src/workloads/explore/finding-groups.test.js";
 import { runRegressionChecks } from "../src/workloads/regressions.test.js";
 import { runFlowChecks } from "../src/workloads/flows.test.js";
 import { runDeviceChecks } from "../src/workloads/device.test.js";
+import { runBuildCheckChecks } from "../src/workloads/build-check/build-check.test.js";
 import { referenceDigest } from "./conformance.js";
 import { redact, keychainPassword } from "../src/secrets.js";
 
@@ -3120,6 +3122,8 @@ await runAtlasNightChecks(check);
 // The night-QA findings store, decisions first: dedupe, the issue cap, the
 // armed GitHub path and the digest timer, against a temp database of its own.
 await runFindingsChecks(check);
+// A verdict given under an earlier fingerprint still holds.
+await runFindingGroupStoreChecks(check);
 
 // The ui-test side of regression tests: which app, a stored flow made
 // runnable, the crash-buffer judgement, and what each run reports.
@@ -3129,6 +3133,7 @@ await runRegressionChecks(check);
 // upload names, and runFlow against a fake Maestro.
 await runFlowChecks(check);
 runDeviceChecks(check);
+runBuildCheckChecks(check);
 
 // --- night-QA findings, over HTTP ---
 //
