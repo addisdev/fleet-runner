@@ -18,7 +18,7 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import { a11yFindings, parseUiautomatorDump, type A11yNode } from "../../a11y-tree.js";
 import { XCODE_FIRST_LAUNCH, unpackApp } from "./actuators/apple.js";
-import { escapeInputText, focusLine, launchExtras, parseAnrEvents, parseForeground, parseImeShown, pngSize } from "./actuators/android.js";
+import { anrSurroundings, escapeInputText, focusLine, launchExtras, parseAnrEvents, parseForeground, parseImeShown, pngSize } from "./actuators/android.js";
 import { conditionsFor, parseConditions, parseProcessFontScale } from "./conditions.js";
 import { dhash, hamming, isBlank, shrinkForModel } from "./image.js";
 import { fileable, gatewayKey, missingFlowVars, modelConfigs, paramsProblem, pickCandidates } from "./index.js";
@@ -91,6 +91,20 @@ export async function runExploreChecks(check: Check): Promise<void> {
   check("explore: ime shown", parseImeShown("mInputShown=true") === true && parseImeShown("nothing") === null);
   check("explore: ANRs for the package only",
     parseAnrEvents("10-02 am_anr: [0,123,com.x,1,Input dispatching timed out]\n10-02 am_anr: [0,9,com.y,1,x]", "com.x").length === 1);
+  // An emulator starved of processor time: the app's own ANR is one of several (finding 416's night).
+  const anrLog = [
+    "12-26 02:10:00.000   568   600 I am_anr  : [0,900,com.early,0,No response to onStartJob]",
+    "12-26 02:19:34.180   568   600 I am_anr  : [0,2450,com.x,0,Input dispatching timed out (window is not responding. Waited 7919ms for KeyEvent(deviceId=1, policyFlags=0x6b000000).)]",
+    "12-26 02:19:49.900   568   600 I am_anr  : [0,1200,com.launcher,0,executing service com.x/.S, waited 49584ms]",
+    "12-26 02:19:50.000   568   600 I am_anr  : [0,2451,com.x:push,0,x]",
+  ].join("\n");
+  const stalled = anrSurroundings(anrLog, "com.x", { load: 183.4, cores: 30 });
+  check("explore: an ANR names who else stalled within a minute, and not the app's own process or an earlier one",
+    stalled.includes("(com.launcher)"), stalled);
+  check("explore: an ANR says how busy the emulator's computer was", stalled.includes("load of 183 on 30 cores: more than twice"), stalled);
+  const alone = anrSurroundings(anrLog.split("\n").slice(0, 2).join("\n"), "com.x");
+  check("explore: an ANR on its own keeps the whole reason, commas and all, and blames nothing else",
+    alone.includes("Waited 7919ms for KeyEvent(deviceId=1, policyFlags=0x6b000000).)") && !alone.includes("Other processes") && !alone.includes("load of"), alone);
   check("explore: launch args become string extras", launchExtras(["garden_defects=false"]).join(" ") === "--es garden_defects false");
   let threw = false;
   try { launchExtras(["-uiTestSignedOut"]); } catch { threw = true; }
@@ -529,6 +543,14 @@ class FakeApp implements Actuator {
   async close() {}
 }
 
+/** The same app on a starved emulator: "Sync" stops it responding instead of crashing it. */
+class StalledApp extends FakeApp {
+  async crashes(): Promise<CrashReport> {
+    const r = await super.crashes();
+    return r.count === 0 ? r : { ...r, signatures: ["ANR: waited 49079ms"], around: "Other processes also stopped responding within a minute (com.launcher)." };
+  }
+}
+
 /** A chat-completions endpoint that answers each request with the next scripted call. */
 function fakeModel(script: { name: string; args: Record<string, unknown> }[]): Promise<{ server: Server; url: string; requests: number[] }> {
   const requests: number[] = [];
@@ -596,6 +618,22 @@ async function missionChecks(check: Check) {
     const agentVisual = r.candidates.find((x) => x.source === "agent")!;
     const cv = await confirm(agentVisual, r, deps, 1);
     check("explore(loop): without a judge an agent's visual report never reproduces", cv.reproduced === 0 && !fileable(cv));
+
+    const again = await fakeModel([
+      { name: "mobile_click", args: { element: "Sync", x: 500, y: y(190) } },
+      { name: "answer", args: { content: "done" } },
+    ]);
+    try {
+      const frozen = { ...deps, actuator: new StalledApp(), model: { baseUrl: again.url, model: "fake" } };
+      const f = await runMission(m, frozen);
+      const anr = f.candidates.find((x) => x.check === "anr");
+      check("explore(loop): a freeze says who else froze, in its detail and not in its identity",
+        !!anr && anr.detail.includes("com.launcher") && anr.key === "ANR: waited 49079ms" && anr.severity === "high", JSON.stringify(anr?.detail));
+      const ca = await confirm(anr!, f, frozen, 1);
+      check("explore(loop): and so does its replay's note", ca.reproduced === 1 && ca.replayNotes.join().includes("com.launcher"), ca.replayNotes.join("; "));
+    } finally {
+      again.server.close();
+    }
 
     // The condition is checked once the app is up, before the model starts:
     // an app still at 1.0 on a large-text mission is a failed setup, not a

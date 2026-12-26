@@ -21,6 +21,7 @@ a CI job fails when they disagree.
 - **An explore mission survives a reply in words only.** The model once wrote "Type 300 into the Amount field" instead of doing it, and its own words, kept in the conversation, made it write the same thing until the mission ended. Such a reply is now left out of what the model reads next, and the next screenshot comes with a note that nothing was done and which tools to call.
 - **Jerv's ride cards see the location they were given.** The setup flow allowed location while the app was running, and Jerv only looks when its screen comes up, so rides worked under a "Location denied" line. The flow now restarts the app. The cards also say what the test build's SANDBOX button is, and the settings card starts on the You tab and cannot start a ride.
 - **A reserved phone that goes quiet raises `device-offline` even when it has no name.** The alert was for named devices only, so a phone kept for one job could fall off its cable and every job sent to it skipped with nothing said.
+- **A frozen app's finding says whether the whole device was stalled.** An emulator short of processor time freezes every app on it, and the one being explored took the blame. The finding now carries Android's whole reason, which other processes stopped responding within a minute, and how busy the emulator's computer was. It is still filed at the same severity. ([docs](docs/explore/how-it-works.md#one-step))
 
 ### Added
 
