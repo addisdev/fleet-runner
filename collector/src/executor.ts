@@ -3006,6 +3006,15 @@ export async function startExecutor(): Promise<RunningExecutor> {
   timer = setInterval(reportAttached, 60_000);
   timer.unref();
 
+  /** The job's last row. One that cannot be delivered is logged; it never ends the loop, and with it the executor. */
+  async function finish(job: Job, ok: boolean, error: string): Promise<void> {
+    try {
+      await postResult({ job_id: job.job_id, device_id: `host:${NAME}`, iter: 0, final: true, ok, error });
+    } catch (e) {
+      log(`job ${job.job_id}: its result could not be delivered: ${(e as Error).message}`);
+    }
+  }
+
   async function pollLoop(): Promise<void> {
     while (!stopped) {
       let job: Job | null = null;
@@ -3027,10 +3036,7 @@ export async function startExecutor(): Promise<RunningExecutor> {
       // work above the load or below the free swap they set. See pressure.ts.
       const busy = pressureReason(await readPressure());
       if (busy) {
-        await postResult({
-          job_id: job.job_id, device_id: `host:${NAME}`, iter: 0, final: true, ok: true,
-          error: `skipped: ${busy}`,
-        });
+        await finish(job, true, `skipped: ${busy}`);
         log(`job ${job.job_id} skipped: ${busy}`);
         continue;
       }
@@ -3040,10 +3046,7 @@ export async function startExecutor(): Promise<RunningExecutor> {
       } catch (e) {
         if (e instanceof NoTargetsError) {
           // Nothing attached could run it: skipped, not failed. See the class.
-          await postResult({
-            job_id: job.job_id, device_id: `host:${NAME}`, iter: 0, final: true, ok: true,
-            error: `skipped: ${e.message.slice(0, 480)}`,
-          });
+          await finish(job, true, `skipped: ${e.message.slice(0, 480)}`);
           log(`job ${job.job_id} skipped: ${e.message}`);
           continue;
         }
@@ -3053,10 +3056,7 @@ export async function startExecutor(): Promise<RunningExecutor> {
         const reason = typeof (e as { cmd?: unknown }).cmd === "string"
           ? execFailureReason(e)
           : (e as Error).message.slice(0, 500);
-        await postResult({
-          job_id: job.job_id, device_id: `host:${NAME}`, iter: 0, final: true, ok: false,
-          error: reason,
-        });
+        await finish(job, false, reason);
         log(`job ${job.job_id} failed: ${reason}`);
       }
     }
