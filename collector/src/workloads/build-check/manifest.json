@@ -13,31 +13,48 @@
       "app_id": {
         "type": "string",
         "minLength": 1,
-        "description": "The package to check."
+        "description": "The Android package or Apple bundle id to check."
       },
       "install_from": {
         "enum": [
           "artifact",
-          "play"
+          "play",
+          "testflight"
         ],
-        "description": "Where the build comes from. `play` opens the app's page on Google Play and presses Update, as a tester would; it is the only way for an app with Play's automatic protection, and needs the phone's account among the app's testers. Default: `play` when the job names no app artifact."
+        "description": "Where the build comes from. `play` opens the app's page on Google Play and presses Update, as a tester would; it is the only way for an app with Play's automatic protection, and needs the phone's account among the app's testers. `testflight` does the same in the TestFlight app and is the only way onto a real iPhone. An iPhone `artifact` is for simulators. Default: the store, when the job names no app artifact."
       },
       "app_name": {
         "type": "string",
         "minLength": 1,
-        "description": "From Play: how the app's title starts on its page. Install or Update is pressed only under this title, because the page also sells other apps."
+        "description": "From a store: how the app's title starts on its Play page, or its name in TestFlight. Install or Update is pressed only under this title, because the same screen shows other apps."
       },
       "version_code": {
         "type": "integer",
         "minimum": 1,
         "description": "From Play: the build to wait for."
       },
-      "play_wait_s": {
+      "version": {
+        "type": "string",
+        "pattern": "^\\d+(\\.\\d+)*$",
+        "description": "From TestFlight: the version to wait for, as in 1.4.0."
+      },
+      "build": {
+        "type": "string",
+        "pattern": "^\\d+(\\.\\d+)*$",
+        "description": "From TestFlight: the build number of that version."
+      },
+      "store_wait_s": {
         "type": "integer",
         "minimum": 60,
         "maximum": 7200,
         "default": 900,
-        "description": "From Play: how long to wait for it to be offered and installed before the job is skipped."
+        "description": "From a store: how long to wait for the build to be offered and installed before the job is skipped."
+      },
+      "play_wait_s": {
+        "type": "integer",
+        "minimum": 60,
+        "maximum": 7200,
+        "description": "The older name of store_wait_s."
       },
       "previous_sha256": {
         "type": "string",
@@ -56,12 +73,12 @@
       "large_text": {
         "type": "boolean",
         "default": true,
-        "description": "Repeat the visit at the largest text size the phone offers."
+        "description": "Repeat the visit at the largest text size the phone offers. On a real iPhone the size is passed to the app when it is launched, and the phone's own setting is left alone."
       },
       "replace_other_signer": {
         "type": "boolean",
         "default": false,
-        "description": "When the phone's copy was signed with another key (a debug build), remove it, with its data, and carry on. Without this the job is skipped and says so."
+        "description": "Android. When the phone's copy was signed with another key (a debug build), remove it, with its data, and carry on. Without this the job is skipped and says so."
       },
       "settle_s": {
         "type": "integer",
@@ -71,7 +88,7 @@
         "description": "How long a screen may take to draw before it counts as blank."
       }
     },
-    "description": "Android only. The app stays installed afterwards, signed in if it was, so the next build is checked over real data."
+    "description": "Android and iPhone. The app stays installed afterwards, signed in if it was, so the next build is checked over real data."
   },
   "example": {
     "app": {
