@@ -15,8 +15,8 @@ type Check = (name: string, cond: boolean, detail?: string) => void;
 const WHOIS = JSON.stringify({
   Node: {
     ID: 12345,
-    Name: "elsies-macbook.tail1a2b3.ts.net.",
-    ComputedName: "elsies-macbook",
+    Name: "spare-macbook.tail1a2b3.ts.net.",
+    ComputedName: "spare-macbook",
     Addresses: ["100.101.102.103/32"],
   },
   UserProfile: { LoginName: "someone@example.com", DisplayName: "Someone" },
@@ -61,21 +61,21 @@ export function runTailnetChecks(check: Check) {
 
   // --- whois -----------------------------------------------------------------
   const peer = parseWhois(WHOIS);
-  check("whois yields the short node name", peer?.node === "elsies-macbook", JSON.stringify(peer));
+  check("whois yields the short node name", peer?.node === "spare-macbook", JSON.stringify(peer));
   check("whois yields the owner, for a readable log line", peer?.user === "someone@example.com");
   check("unparseable whois output is null, never a peer", parseWhois("not json") === null);
   check("whois output with no node is null", parseWhois(JSON.stringify({ UserProfile: {} })) === null);
 
   // --- matching --------------------------------------------------------------
-  check("an entry matches the short name", peerAllowed({ node: "elsies-macbook", user: null }, ["elsies-macbook"]));
-  check("matching is case-insensitive", peerAllowed({ node: "Elsies-MacBook", user: null }, ["elsies-macbook"]));
+  check("an entry matches the short name", peerAllowed({ node: "spare-macbook", user: null }, ["spare-macbook"]));
+  check("matching is case-insensitive", peerAllowed({ node: "Spare-MacBook", user: null }, ["spare-macbook"]));
   check(
     "a fully qualified node matches a short entry",
-    peerAllowed({ node: "elsies-macbook.tail1a2b3.ts.net", user: null }, ["elsies-macbook"]),
+    peerAllowed({ node: "spare-macbook.tail1a2b3.ts.net", user: null }, ["spare-macbook"]),
   );
   check(
     "a short node matches a fully qualified entry",
-    peerAllowed({ node: "elsies-macbook", user: null }, ["elsies-macbook.tail1a2b3.ts.net"]),
+    peerAllowed({ node: "spare-macbook", user: null }, ["spare-macbook.tail1a2b3.ts.net"]),
   );
   check("a trailing dot does not defeat a match", peerAllowed({ node: "laptop.", user: null }, ["laptop"]));
   check("a different node does not match", !peerAllowed({ node: "someone-elses-phone", user: null }, ["laptop"]));
@@ -85,8 +85,8 @@ export function runTailnetChecks(check: Check) {
   check("an empty allowlist matches nothing", !peerAllowed({ node: "laptop", user: null }, []));
 
   // --- the decision ----------------------------------------------------------
-  const LIST = ["elsies-macbook", "pixel-4a"];
-  const known = { node: "elsies-macbook", user: null };
+  const LIST = ["spare-macbook", "pixel-4a"];
+  const known = { node: "spare-macbook", user: null };
   const stranger = { node: "conference-phone", user: null };
 
   check("with no allowlist nothing is checked, which is the default",

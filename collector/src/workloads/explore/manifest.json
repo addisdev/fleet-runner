@@ -140,7 +140,7 @@
         "large-text"
       ],
       "credentials": {
-        "account": "showcase@greenfol.io",
+        "account": "showcase@example.com",
         "email_var": "GREENFOLIO_TEST_EMAIL",
         "password_var": "GREENFOLIO_TEST_PASSWORD"
       }

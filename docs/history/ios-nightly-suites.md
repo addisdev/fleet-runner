@@ -155,7 +155,7 @@ fleet. Nightlies must be scheduled apart rather than at one time, and
 takes ~220s; three apps is comfortable, three apps at 02:30 is not.
 
 **Each app needs its own test account**, and none may carry a password in a job
-spec. GreenFolio uses `showcase@greenfol.io` with the password in the executor
+spec. GreenFolio uses `showcase@example.com` with the password in the executor
 host's Keychain; Jerv appears to need no account at all; Aliquant needs a
 decision about seeded data before it needs an account.
 

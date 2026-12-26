@@ -149,6 +149,10 @@ this is the first rule rather than a nice sentiment.
 
 - Branch from `develop`. `main` is the released trunk.
 - Run the suite for what you touched, and say in the description what you ran.
+- Use made-up names, addresses and serial numbers in fixtures, docs and
+  screenshots: `0123456789abcdef01`, `showcase@example.com`, `spare-macbook`.
+  `repo scripts` in `ci.yml` runs `scripts/check-private.mjs`, which fails on
+  text shaped like a real one. It cannot read a picture.
 - Update the docs in the same change. The site builds with `--strict`, so a
   broken link fails CI.
 - Add a `CHANGELOG.md` entry under `## [Unreleased]` for anything user-visible,

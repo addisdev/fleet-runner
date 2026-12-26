@@ -1673,13 +1673,13 @@ for (const [workload, device] of [["web-audit", "web:audit"], ["web-unfurl", "we
     check("a scratch simulator does not join",
       !fleetOwned(simulatorName("A92E6FCA-7A8C-4255-ADA2-AF835850A259", SIMS)));
     // Real hardware simctl has never heard of is in: somebody cabled it up.
-    check("a cabled phone joins", fleetOwned(simulatorName("988a1b3541354f565a", SIMS)));
-    check("a phone joins even with no simctl at all", fleetOwned(simulatorName("988a1b3541354f565a", null)));
+    check("a cabled phone joins", fleetOwned(simulatorName("0123456789abcdef01", SIMS)));
+    check("a phone joins even with no simctl at all", fleetOwned(simulatorName("0123456789abcdef01", null)));
 
     // The rule has to cover every kind of virtual device. Gating iOS only is
     // exactly what let an emulator named `jerv-test` into the fleet.
     check("an emulator serial is recognised as virtual", isAndroidEmulatorSerial("emulator-5554"));
-    check("a phone serial is not", !isAndroidEmulatorSerial("988a1b3541354f565a"));
+    check("a phone serial is not", !isAndroidEmulatorSerial("0123456789abcdef01"));
     check("a scratch AVD does not join", !fleetOwned("jerv-test"));
 
     // Membership must gate JOBS, not only presence. It gated only presence,
@@ -1862,7 +1862,7 @@ for (const [workload, device] of [["web-audit", "web:audit"], ["web-unfurl", "we
     suite: {
       kind: "xcuitest", project: "/tmp/x.xcodeproj", scheme: "X",
       credentials: {
-        account: "showcase@greenfol.io",
+        account: "showcase@example.com",
         email_var: "GREENFOLIO_TEST_EMAIL",
         password_var: "GREENFOLIO_TEST_PASSWORD",
       },
@@ -1873,7 +1873,7 @@ for (const [workload, device] of [["web-audit", "web:audit"], ["web-unfurl", "we
   check("a job may name the account it signs in as", good.status === 201, `status ${good.status}`);
   const back = await json("GET", `/api/jobs/${OK}`);
   check("the account survives the round trip",
-    back.body?.spec?.suite?.credentials?.account === "showcase@greenfol.io",
+    back.body?.spec?.suite?.credentials?.account === "showcase@example.com",
     JSON.stringify(back.body?.spec?.suite?.credentials));
   await json("POST", `/api/jobs/${OK}/cancel`, {});
 

@@ -63,7 +63,7 @@ that the app launches.
 The password lives in that host's login Keychain and nowhere else:
 
 ```bash
-security add-generic-password -s fleet-ui-test -a showcase@greenfol.io -w
+security add-generic-password -s fleet-ui-test -a showcase@example.com -w
 ```
 
 `-w` prompts rather than taking the password as an argument, because argv is
@@ -86,7 +86,7 @@ The job then names only the account:
 ```json
 "suite": {
   "kind": "xcuitest",
-  "credentials": { "account": "showcase@greenfol.io",
+  "credentials": { "account": "showcase@example.com",
                    "email_var": "GREENFOLIO_TEST_EMAIL",
                    "password_var": "GREENFOLIO_TEST_PASSWORD" }
 }

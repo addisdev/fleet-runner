@@ -56,8 +56,8 @@ Both shelf phones moved to ultra's USB on 2026-10-28, each **reserved**:
 
 | Phone | Serial | Reservation | Used by |
 |---|---|---|---|
-| Galaxy S9 (SM-G960U1) | `444f4b3854573398` | `growth-instagram` | Taylab Social's growth phone (GreenFolio's accounts; `addisdev/taylab-social` `phone/`). Nothing else may touch it |
-| Galaxy S8+ (SM-G955U1, Android 9) | `988a1b3541354f565a` | `nightly-phone` | `nightly-fleet-ui-smoke` and `nightly-bug-garden-regressions`, moved here from fleet-host (their flows copied to ultra `~/fleet-flows/{fleetrunner,bug-garden}`) |
+| Galaxy S9 (SM-G960U1) | `<S9 serial>` | `growth-instagram` | Taylab Social's growth phone (GreenFolio's accounts; `addisdev/taylab-social` `phone/`). Nothing else may touch it |
+| Galaxy S8+ (SM-G955U1, Android 9) | `<S8+ serial>` | `nightly-phone` | `nightly-fleet-ui-smoke` and `nightly-bug-garden-regressions`, moved here from fleet-host (their flows copied to ultra `~/fleet-flows/{fleetrunner,bug-garden}`) |
 
 **The phones swapped roles on 2026-10-29.** The S9 was factory reset by mistake, so it became the growth phone
 (a clean device is what growth needs) and the S8+ took the nightlies (it already carries the Fleet Runner and
@@ -84,9 +84,9 @@ executor, beside the brain and never inside it:
   could land on it.
 - Proof 2026-10-28: `s9-proof-ui-smoke-214023` passed on the S9 in 60 s through
   `ultra-phone`, and the executor logged "leaving out 1 reserved device(s):
-  988a1b3541354f565a (reserved for growth-instagram)".
+  <S8+ serial> (reserved for growth-instagram)".
 - **It is also ultra's web executor (since 2026-11-08, v0.9.3)**, for web jobs
-  that must sign in. The password stays off fleet-host, which is Liz's managed
+  that must sign in. The password stays off fleet-host, which is somebody else's managed
   Mac. The Aliquant nightlies stay pinned to fleet-host, whose baselines they
   diff against. Settings in its config `env`: `FLEET_WEB=1`,
   `FLEET_PLAYWRIGHT_DIR=~/fleet-web/current/collector` and
@@ -126,7 +126,7 @@ install Chromium or Firefox on macOS 12, so fleet-host drives the Google Chrome
 already on it (`FLEET_CHROMIUM_CHANNEL=chrome`), from the Playwright install in
 `~/fleet-collector` (`FLEET_PLAYWRIGHT_DIR`). That covers the `chromium` and
 `mobile-chrome` projects. Firefox, WebKit and mobile Safari need a Mac on a newer
-macOS and currently run nowhere. fleet-host is also Liz's machine — it serves the
+macOS and currently run nowhere. fleet-host is also somebody else's machine — it serves the
 Pinterest dashboard on 8787 behind a Cloudflare tunnel — and it is
 enterprise-managed (SentinelOne, Jamf, GlobalProtect), which is one more reason
 it drives a browser that was already there rather than downloading new ones.
