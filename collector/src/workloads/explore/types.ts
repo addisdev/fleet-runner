@@ -185,6 +185,12 @@ export type Mission = {
    * Plain language: "a plant named 'Fern' is in the plant list".
    */
   success?: string;
+  /**
+   * The mission is this one claim to settle, not ground to cover: the tester is
+   * told to stop where it can be seen and to answer WORKS:, FAILS: or NEEDS:,
+   * and `judgeClaim` reads the last screen against it.
+   */
+  claim?: string;
   /** Steps and minutes. A step is one model call, whatever it chained. */
   budget?: { steps?: number; minutes?: number };
   surfaces?: Surface[];

@@ -1,0 +1,27 @@
+# HomeLake Android: past the first run, on this phone only.
+#
+# "My good days" asks how the day is and needs no permission, no account and no hub; "Not now" skips the answer. That
+# leaves the app on Today, with Settings one tap away. "Just look around" would open a browser instead, and the explorer
+# pressed it for a whole mission (2026-12-27).
+#
+# The harness runs this AFTER it has reset the app and launched it with the card's launch_args, so the flow must not
+# restart the app: `stopApp: false`.
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Start on this phone"
+    timeout: 45000
+- tapOn: "Start on this phone"
+- extendedWaitUntil:
+    visible: "Start with one"
+    timeout: 20000
+- tapOn: "My good days"
+- extendedWaitUntil:
+    visible: "How are you feeling\\?"
+    timeout: 20000
+- tapOn: "Not now"
+- extendedWaitUntil:
+    visible: "Edit Today"
+    timeout: 30000

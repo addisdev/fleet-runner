@@ -258,6 +258,7 @@ export function cardFor(line: { id: string; pr: number; text: string }, app: Owe
       + (app.about ? `About this build: ${oneLine(app.about)} ` : "")
       + "Do not sign in, buy, send, share, join or invite.",
     success: "The final screen shows the thing the words between <<< and >>> describe, after it was tried, and it is as they say it should be.",
+    claim: line.text,
     budget: { steps, minutes },
     ...(conditions.length ? { conditions } : {}),
     block: [...BLOCK, ...(app.block ?? [])],

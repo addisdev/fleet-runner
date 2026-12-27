@@ -17,9 +17,9 @@
  */
 import type { A11yNode } from "../../a11y-tree.js";
 import { shrinkForModel } from "./image.js";
-import type { ModelConfig } from "./model.js";
+import { otherModel, type ModelConfig } from "./model.js";
 import { notTheApps, onlyScrolledOrBehind, onlyTheStubPlayer, problemIsTheStubPlayer, type Seen } from "./noise.js";
-import { visibleTexts } from "./walk.js";
+import { screenLines, visibleTexts } from "./walk.js";
 
 /** The visual defect classes the judge may name. Each keeps its own precision. */
 export const VISUAL_CLASSES = [
@@ -144,6 +144,8 @@ async function ask(cfg: ModelConfig, prompt: string, png: Buffer | null, schema:
     }
     if (!res.ok) return { json: null, ms: Date.now() - t0, error: `judge ${res.status}: ${text.slice(0, 200)}` };
     const body = JSON.parse(text) as { choices?: { message?: { content?: string } }[] };
+    const other = otherModel(res.headers, body as Record<string, unknown>, cfg.model);
+    if (other) return { json: null, ms: Date.now() - t0, error: `judge: ${other}` };
     const content = body.choices?.[0]?.message?.content ?? "";
     return { json: parseJsonLoose(content), ms: Date.now() - t0 };
   } catch (e) {
@@ -233,6 +235,26 @@ export async function judgeGoal(cfg: ModelConfig, png: Buffer, goal: string, suc
   // Nothing else went wrong: the app was not put to the test.
   if (opts.stubClips && g.met === false && problemIsTheStubPlayer(g.reason)) g.met = null;
   return { ...g, ms: r.ms, error: r.error };
+}
+
+/**
+ * The verdict on a mission that is one claim to settle (`Mission.claim`).
+ *
+ * `judgeGoal` alone called $6,000 on the screen "achieved" for a claim of
+ * $7,000 in three looks out of four (2026-12-27), so here it only says whether
+ * the thing was tried, and the claim is checked part by part. True needs both.
+ * False needs the tester, who walked there, to have said FAILS, and a part of
+ * the claim whose opposite is on the screen: on a page the tester never meant
+ * to stop at, everything is missing.
+ */
+export async function judgeClaim(cfg: ModelConfig, png: Buffer, m: { goal: string; success: string; claim: string }, nodes: A11yNode[] | null, walk: string, said: string | null, opts: { stubClips?: boolean } = {}): Promise<{ met: boolean | null; reason: string; ms: number; error?: string }> {
+  const works = await judgeWorks(cfg, png, m.claim, screenLines(nodes));
+  if (works.error) return { met: null, reason: "", ms: works.ms, error: works.error };
+  const fails = /^\W*FAILS\b\W*(.*)$/is.exec(said ?? "");
+  if (!works.shows) return { met: fails && works.against ? false : null, reason: ((fails && works.against ? fails[1].trim() : "") || works.seen).slice(0, 300), ms: works.ms };
+  if (fails) return { met: null, reason: `the tester said it fails, and the screen shows it: ${works.seen}`.slice(0, 300), ms: works.ms };
+  const g = await judgeGoal(cfg, png, m.goal, m.success, nodes, walk, opts);
+  return { ...g, met: g.met === true ? true : null, ms: works.ms + g.ms };
 }
 
 const PICTURE_SCHEMA = {
@@ -339,7 +361,7 @@ export function checksFrom(json: unknown, tried: string): ClaimCheck[] | null {
 }
 
 /** The checks the picture bears out, given the answers to the same pairs asked both ways round. */
-export function choicesAgree(checks: ClaimCheck[], first: unknown, second: unknown): { failed: { check: ClaimCheck; seen: string }[] } | null {
+export function choicesAgree(checks: ClaimCheck[], first: unknown, second: unknown): { failed: { check: ClaimCheck; seen: string; against: boolean }[] } | null {
   const read = (json: unknown) => {
     const list = (json as { answers?: unknown } | null)?.answers;
     if (!Array.isArray(list)) return null;
@@ -349,7 +371,7 @@ export function choicesAgree(checks: ClaimCheck[], first: unknown, second: unkno
   if (!a || !b) return null;
   const failed = checks.flatMap((check, i) => {
     const x = a.get(i + 1), y = b.get(i + 1);
-    return x?.answer === "A" && y?.answer === "B" ? [] : [{ check, seen: (x?.answer !== "A" ? x : y)?.seen ?? "" }];
+    return x?.answer === "A" && y?.answer === "B" ? [] : [{ check, seen: (x?.answer !== "A" ? x : y)?.seen ?? "", against: x?.answer === "B" && y?.answer === "A" }];
   });
   return { failed };
 }
@@ -367,7 +389,7 @@ export function choicesAgree(checks: ClaimCheck[], first: unknown, second: unkno
  * (`screenLines`), whatever the judge says: without the list there is no yes to
  * a claim with a number in it.
  */
-export async function judgeWorks(cfg: ModelConfig, png: Buffer, tried: string, screen: string[]): Promise<{ shows: boolean; seen: string; ms: number; error?: string }> {
+export async function judgeWorks(cfg: ModelConfig, png: Buffer, tried: string, screen: string[]): Promise<{ shows: boolean; seen: string; against?: boolean; ms: number; error?: string }> {
   const quote = (s: string) => `<<<${s.replace(/<<<|>>>/g, " ")}>>>`;
   const split = await ask(cfg, CHECKS_PROMPT, null, CHECKS_SCHEMA, `What was written: ${quote(tried)}`);
   if (split.error) return { shows: false, seen: "", ms: split.ms, error: split.error };
@@ -375,7 +397,7 @@ export async function judgeWorks(cfg: ModelConfig, png: Buffer, tried: string, s
   const checks = checksFrom(split.json, tried) ?? [{ say: expected(tried), instead: "At least one thing in the other statement is missing from the screenshot, or different." }];
   const there = new Set(numbersIn(screen.join(" | ")));
   const wrong = checks.flatMap((c) => numbersIn(c.say).filter((n) => !there.has(n)));
-  if (wrong.length) return { shows: false, seen: `not on the screen: ${wrong.join(", ")}`, ms: split.ms };
+  if (wrong.length) return { shows: false, seen: `not on the screen: ${wrong.join(", ")}`, against: screen.length > 0, ms: split.ms };
   const facts = `What the phone lists on this screen, top to bottom; "(on)", "(off)" and "(selected)" are the true state of a switch, a choice or a tab: ${quote(screen.join(" | ").slice(0, 4000))}`;
   const pairs = (flip: boolean) => `${facts}\n\n${checks.map((c, i) => `${i + 1}. A: ${quote(flip ? c.instead : c.say)} B: ${quote(flip ? c.say : c.instead)}`).join("\n")}`;
   const one = await ask(cfg, CHOICE_PROMPT, png, CHOICE_SCHEMA, pairs(false));
@@ -384,7 +406,7 @@ export async function judgeWorks(cfg: ModelConfig, png: Buffer, tried: string, s
   if (error) return { shows: false, seen: "", ms, error };
   const got = choicesAgree(checks, one.json, two.json);
   if (!got) return { shows: false, seen: "", ms, error: "the judge gave no verdict on the picture" };
-  if (got.failed.length) return { shows: false, seen: got.failed.map((f) => `not shown: ${f.check.say} (${f.seen})`).join("; ").slice(0, 300), ms };
+  if (got.failed.length) return { shows: false, seen: got.failed.map((f) => `not shown: ${f.check.say} (${f.seen})`).join("; ").slice(0, 300), against: got.failed.some((f) => f.against), ms };
   return { shows: true, seen: `The picture shows it: ${checks.map((c) => c.say.replace(/[.\s]+$/, "")).join("; ")}.`.slice(0, 300), ms };
 }
 
