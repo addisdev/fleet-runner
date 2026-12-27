@@ -24,7 +24,7 @@ import { dhash, hamming, isBlank, shrinkForModel } from "./image.js";
 import { fileable, gatewayKey, missingFlowVars, modelConfigs, paramsProblem, pickCandidates } from "./index.js";
 import { aboutTheKeyboard, goalFrom, nameMissing, parseJsonLoose, visualIssuesFrom } from "./judge.js";
 import { leash, leftApp, snap } from "./leash.js";
-import { benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, screenA11y, type LoopDeps } from "./loop.js";
+import { answerInWords, benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, screenA11y, type LoopDeps } from "./loop.js";
 import { changedWords, loadMissions, missionProblem, orderMissions } from "./missions.js";
 import { convertCall, elementHints, otherModel, parseInlineCalls, parseToolCalls } from "./model.js";
 import { toMaestro, type Executed } from "./replay.js";
@@ -578,7 +578,7 @@ function fakeModel(script: { name: string; args: Record<string, unknown> }[]): P
 
 /** A claim to settle (`Mission.claim`): the owed lines of docs/explore/owed-lines.md. */
 async function claimChecks(check: Check) {
-  let say = "", trueOnes: string[] = [], scrolls = false, writer: string | null = null, achieved = true, problem = "";
+  let say = "", trueOnes: string[] = [], scrolls = false, taps = false, writer: string | null = null, achieved = true, problem = "";
   const offered: boolean[] = [];
   const asked: string[] = [];
   const server = createServer((req, res) => {
@@ -609,6 +609,10 @@ async function claimChecks(check: Check) {
         const [name, args] = mayScroll ? ["mobile_scroll", { direction: "down" }] : ["answer", { content: say }];
         res.setHeader("content-type", "application/json");
         return res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: `s${offered.length}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] } }], usage: {} }));
+      }
+      if (taps) {
+        res.setHeader("content-type", "application/json");
+        return res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: say, tool_calls: [{ id: "t", type: "function", function: { name: "mobile_click", arguments: JSON.stringify({ element: "Water", x: 500, y: 460 }) } }] } }], usage: {} }));
       }
       return reply(say);
     });
@@ -657,6 +661,18 @@ async function claimChecks(check: Check) {
     await runMission({ ...card("x"), claim: undefined, budget: { steps: 7 } }, deps());
     check("explore(claim): a mission that explores keeps its scrolling", offered.length === 7 && offered.every(Boolean), String(offered));
     scrolls = false;
+
+    // The words come with a tap, as they did on Jerv's Map page.
+    say = "WORKS: The Water button is there.\n<answer>Click Water.</answer>";
+    taps = true;
+    const app = new FakeApp(), both = await runMission(card("there is a Water button"), { ...deps(), actuator: app });
+    check("explore(claim): an answer beside a tap is the answer, and the tap is not made", both.stats.endedBy === "answer" && both.stats.steps === 1 && both.goal?.met === true && app.taps.length === 0, `${JSON.stringify(both.stats)} ${app.taps}`);
+    const looks = new FakeApp();
+    await runMission({ ...card("x"), claim: undefined, budget: { steps: 3 } }, { ...deps(), actuator: looks });
+    check("explore(claim): a mission that explores is not ended by such words", looks.taps.length === 3, String(looks.taps));
+    taps = false;
+    check("explore(claim): the instruction said back is no answer", answerInWords("WORKS: if it is as they say, FAILS: if it is missing") === null && answerInWords("I will answer WORKS or FAILS.") === null
+      && answerInWords("Done.\n**FAILS: no Satellite**")?.startsWith("FAILS: no Satellite") === true);
 
     say = "WORKS: The Water button is there.";
     writer = "driver-35b";
