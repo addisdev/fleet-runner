@@ -304,12 +304,21 @@ export class AndroidActuator implements Actuator {
       // -g grants every runtime permission the manifest asks for, so the
       // explorer starts where a returning user is rather than spending its
       // first steps on dialogs it will see every night.
+      const file = opts.file;
+      const install = () => exec(ADB, ["-s", this.target.id, "install", "-r", "-g", file], { timeout: 180_000 });
       try {
-        await exec(ADB, ["-s", this.target.id, "install", "-r", "-g", opts.file], { timeout: 180_000 });
+        await install().catch((e: Error & { killed?: boolean }) => {
+          // Seen on the lab's S8+ (2026-12-27): adb said nothing for three
+          // minutes, and the next install of the same build went straight in.
+          if (!e.killed) throw e;
+          this.log("adb install did not finish in 3 minutes; trying once more");
+          return install();
+        });
       } catch (e) {
         // adb's own message is mostly the build's path, and what it is cut to
         // ended before the reason.
-        const x = e as Error & { stdout?: string; stderr?: string };
+        const x = e as Error & { stdout?: string; stderr?: string; killed?: boolean };
+        if (x.killed) throw new Error(`${appId} was not installed: adb did not finish in 3 minutes, twice`);
         const said = installAnswer(`${x.stdout ?? ""}\n${x.stderr ?? ""}\n${x.message}`);
         throw new Error(`${appId} was not installed: ${said.kind === "ok" ? "adb gave no reason" : said.why}`);
       }

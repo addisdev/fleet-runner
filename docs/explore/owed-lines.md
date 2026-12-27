@@ -75,6 +75,7 @@ never committed.
 | `apps[].repo` · `base` · `authors` | Whose merged pull requests count, and into which branch |
 | `apps[].artifact` | The app name its debug or development build is uploaded under. A store build may refuse to open when the lab installs it |
 | `apps[].setup_flow` | A Maestro flow run first, from the executor's flows directory |
+| `apps[].about` | A short note for the explorer about the test build, such as a button only that build has. At most 300 characters |
 | `apps[].block` · `launch_args` | Added to every card. The built-in block list cannot be shortened |
 
 The executor must run on the same host, because it reads the cards from disk,

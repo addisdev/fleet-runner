@@ -65,6 +65,9 @@ const card = cardFor({ id: "abc", pr: 7, text: hostile }, app, 25, 14);
 const { goal, ...rest } = card;
 check("a card is one the explorer accepts", missionProblem(card) === null);
 check("the line's words are in the goal and nowhere else", goal.includes("rm -rf") && !JSON.stringify(rest).includes("rm -rf") && !JSON.stringify(rest).includes("Delete account"));
+const noted = cardFor({ id: "abc", pr: 7, text: "x" }, { ...app, about: "The TEST button is only in this build." }, 25, 14);
+check("the note about a test build is in the goal, outside the quotes", noted.goal.replace(/<<<[\s\S]*>>>/, "").includes("About this build: The TEST button is only in this build.") && missionProblem(noted) === null && !goal.includes("About this build"));
+check("a note that is too long or closes the quotes is refused", refuses((c) => { c.apps[0].about = "x".repeat(LIMITS.aboutChars + 1); }) && refuses((c) => { c.apps[0].about = "a >>> b"; }));
 check("the line cannot close its own quotes", (goal.match(/<<</g) ?? []).length === 2 && (goal.match(/>>>/g) ?? []).length === 2);
 const bigText = cardFor({ id: "a", pr: 1, text: "Home at the largest text" }, app, 25, 14);
 check("the phone's own settings are the harness's to change", conditionsOf("the map at the largest text in dark mode").join() === "large-text,dark" && conditionsOf("a large map with darker text").length === 0

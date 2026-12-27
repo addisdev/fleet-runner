@@ -46,6 +46,8 @@ import { BROUGHT_BACK, RESTARTED, visibleTexts, walkText, type WalkStep } from "
 export { a11yKey, fingerprint, normalizeMessage } from "./identity.js";
 
 export type LoopDeps = {
+  /** Between looks at a blank first screen. Only tests set it. */
+  blankWaitMs?: number;
   actuator: Actuator;
   appId: string;
   /** The app's name as the model should call it. */
@@ -147,6 +149,10 @@ export type MissionResult = {
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** How often, and how far apart, a first screen that is blank is looked at again. */
+const BLANK_LOOKS = 4;
+const BLANK_WAIT_MS = 3000;
 
 /**
  * The model server answering that it has no model by that name: LM Studio
@@ -349,7 +355,15 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // A device whose screenshots are blank while its tree is full of text is
     // not showing a blank app: it cannot capture its screen (an Android ATD
     // image does exactly this). A model driving it would see nothing all night.
-    if (i === 1 && isBlank(obs.png).blank && (obs.nodes ?? []).filter((n) => (n.text || n.label).trim()).length >= 3) {
+    // An old phone that has just installed the app has its words in the tree
+    // seconds before it draws them, so look again before believing it.
+    const unseen = (o: Observation) => isBlank(o.png).blank && (o.nodes ?? []).filter((n) => (n.text || n.label).trim()).length >= 3;
+    for (let look = 0; i === 1 && look < BLANK_LOOKS && unseen(obs); look++) {
+      await sleep(d.blankWaitMs ?? BLANK_WAIT_MS);
+      obs = await actuator.observe();
+      lastObs = obs;
+    }
+    if (i === 1 && unseen(obs)) {
       throw new Error(`${actuator.target.id} returns blank screenshots while its UI tree has text; it cannot be explored by sight (an ATD emulator image? use google_apis)`);
     }
     const shotName = `${String(i).padStart(3, "0")}.png`;
