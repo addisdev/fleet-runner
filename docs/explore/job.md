@@ -237,7 +237,7 @@ the harness's night queue runs `scripts/explore-night.ts` from the manifests in
 
 | Night job | Priority | Spec |
 |---|---|---|
-| `fleet-explore-builds` | 19 | none: `deploy/explore/nightly-builds.sh` builds GreenFolio iOS, Dozehound tvOS, Jerv Android and Aliquant Android from `origin/develop` and uploads them |
+| `fleet-explore-builds` | 19, early lane | none: `deploy/explore/nightly-builds.sh` builds GreenFolio iOS, Dozehound tvOS, Jerv Android and Aliquant Android from `origin/develop` and uploads them |
 | `fleet-explore` | 20 | `explore-garden-ultra.json`, the bug garden on the Android emulator, on Sundays |
 | `fleet-explore-android` | 21 | `explore-jerv-android-ultra.json` and `explore-aliquant-android-ultra.json`, 35 minutes each on the Android emulator, Monday to Saturday in the time the bug garden used to take. Both builds can reach no backend and use no account |
 | `fleet-explore-tv` | 85 | `explore-dozehound-tvos-ultra.json` and the two tvOS bench specs, on a tvOS simulator |

@@ -362,6 +362,16 @@ function androidPhone(target: Target, o: { appId: string; appName: string; wante
   };
 }
 
+/**
+ * Whether Play's page over the app is Play's doing. Seconds after an update it
+ * can come back over an app that had already opened (2026-12-27: the first
+ * screen was fine, the first tab was Play). Once a check, and only for a build
+ * Play itself installed: an app that sends people to Play does it every time.
+ */
+export function playCameOver(foreground: string | null, fromStore: boolean, seenBefore: boolean): boolean {
+  return fromStore && !seenBefore && foreground === PLAY;
+}
+
 type Files = { appId: string; /** null: from the store */ file: string | null; before: string | null; dir: string; label: string };
 
 async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, phone: Phone, f: Files) {
@@ -379,6 +389,8 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, phone: Phone
   let tabsNow = 0;
   /** The first screen at the usual text size, to hold the largest against. */
   let usual: Observation | null = null;
+  /** Play came over the app once already: the second time it is the app's doing. */
+  let playSeen = false;
 
   const { hands } = phone;
   const store = target.platform === "android" ? "Google Play" : "TestFlight";
@@ -507,9 +519,20 @@ async function checkOne(job: Job, ctx: WorkloadCtx, target: Target, phone: Phone
         problems.push({ stage, screen: t.label, kind: "tab_missing", detail: "this tab is not on the screen" });
         continue;
       }
-      await hands.act({ kind: "tap", ...t.at });
-      await sleep(1500);
-      const o = await look();
+      const press = async (at: { x: number; y: number }): Promise<Observation> => {
+        await hands.act({ kind: "tap", ...at });
+        await sleep(1500);
+        return look();
+      };
+      let o = await press(t.at);
+      if (playCameOver(o.foreground, f.file === null, playSeen)) {
+        playSeen = true;
+        await keep("google play", o);
+        await sleep(10_000);
+        const at = tabsOn(await pastSplash(await open(launchArgs), SPLASH_MS)).find((x) => x.label === t.label)?.at;
+        if (at) o = await press(at);
+        notes.push(`${store}'s own page came over the app at ${t.label}, so the app was opened again and ${t.label} pressed once more`);
+      }
       await beat();
       await keep(`${t.label}${suffix}`, o);
       if (!suffix) seen.push(t.label);

@@ -3,7 +3,7 @@ import type { A11yNode } from "../../a11y-tree.js";
 import {
   compareBuilds, compareVersions, declineButton, installedFromDevicectl, isNamed, simInstallAnswer, tabBarTabs, testFlightScreen,
 } from "./apple.js";
-import { bottomTabs, crashLine, emptyScreen, failureLine, installAnswer, namedTabs, parseVersion, sameWords, storePage, wantedBuild, type Problem } from "./index.js";
+import { playCameOver, bottomTabs, crashLine, emptyScreen, failureLine, installAnswer, namedTabs, parseVersion, sameWords, storePage, wantedBuild, type Problem } from "./index.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
 
@@ -71,6 +71,12 @@ export function runBuildCheckChecks(check: Check) {
   check("build-check: not installed has no version", parseVersion("Unable to find package") === null);
 
   const p = (screen: string, detail: string): Problem => ({ stage: "tabs", screen, kind: "crash", detail });
+  const PLAY = "com.android.vending";
+  check("build-check: Play over the app right after its update gets one more look", playCameOver(PLAY, true, false));
+  check("build-check: a second time it is the app that left", !playCameOver(PLAY, true, true));
+  check("build-check: Play over a build adb installed is not Play's update", !playCameOver(PLAY, false, false));
+  check("build-check: another app in front is a failure at once", !playCameOver("com.example.other", true, false) && !playCameOver(APP, true, false) && !playCameOver(null, true, false));
+
   check("build-check: nothing wrong is no error", failureLine([]) === undefined);
   check("build-check: the line names the screen", failureLine([p("Journal", "it crashed (NullPointerException)")]) === "failed at Journal: it crashed (NullPointerException)");
   check("build-check: and counts the rest", failureLine([p("Journal", "it crashed"), p("You", "blank")])!.endsWith("(and 1 more)"));
