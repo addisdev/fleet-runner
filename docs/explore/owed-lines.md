@@ -37,15 +37,17 @@ so a pull request template can explain it.
 ## How an answer is decided
 
 **An answer counts only when a picture shows it.** The model that drives the
-phone does not get a say in whether it did well.
+phone cannot pass a line on its own word. Its FAILS is needed for "does not
+work", because it is the one that walked to where the thing should be, but the
+screen has to say so too.
 
 | Answer | Needs all of |
 |---|---|
-| Works | The judge, given the walk and the final screen, says the goal was reached. The explorer did not report a failure and nothing crashed. The final screen then bears out every part of the line, as below |
-| Does not work | The judge says the app did the wrong thing, and says so again on a replay from a clean install. The judge, given the final screenshot alone, says the picture shows it |
+| Works | The explorer answered WORKS, or the judge, given the walk and the final screen, says the goal was reached, and the judge names nothing the app did wrong. The explorer did not report a failure and nothing crashed. The final screen then bears out every part of the line, as below |
+| Does not work | The explorer answered FAILS, and a part of the line has its opposite on the final screen, there and again on a replay from a clean install. The judge, given the final screenshot alone, says the picture shows it |
 | Could not be tried | Everything else |
 
-For "works", the line is taken apart into statements before the judge sees the picture ("Basemap has three choices", "Satellite is a choice"), and each is asked as a choice between it and its opposite, once in each order. A part counts only when it is chosen both times. Asked the plain question with the picture in view, the judge changed the line to fit: it passed "Muted, Outdoors and Satellite" on a page with two of them. The judge also gets what the phone itself lists on that screen, with which switch, choice or tab is on (`end_screen` in the run's trajectory), and a number in the line has to be in that list. A run from an executor that did not keep the list cannot answer a line with a number in it.
+For both, the line is taken apart into statements before the judge sees the picture ("Basemap has three choices", "Satellite is a choice"), and each is asked as a choice between it and its opposite, once in each order. A part counts only when it is chosen both times. Asked the plain question with the picture in view, the judge changed the line to fit: it passed "Muted, Outdoors and Satellite" on a page with two of them. The judge also gets what the phone itself lists on that screen, with which switch, choice or tab is on (`end_screen` in the run's trajectory), and a number in the line has to be in that list. A name in the line that the list lacks, on a screen that has another of the line's names, is missing. A run from an executor that did not keep the list cannot answer a line with a number in it.
 
 "Could not be tried" leaves the line owed. It covers a run that got stuck, was
 cut off or crashed, a job that was skipped, a picture that was not kept or does

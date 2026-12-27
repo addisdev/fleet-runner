@@ -62,6 +62,7 @@ export function missionProblem(m: Partial<Mission>): string | null {
   for (const k of ["id", "title", "persona", "goal"] as const) {
     if (typeof m[k] !== "string" || !m[k]) return `missing ${k}`;
   }
+  if (m.claim !== undefined && (typeof m.claim !== "string" || !m.claim.trim() || !m.success)) return "claim must be the words to check, beside a success";
   if (m.budget?.steps !== undefined && (!Number.isInteger(m.budget.steps) || m.budget.steps < 3 || m.budget.steps > 300)) {
     return "budget.steps must be an integer from 3 to 300";
   }

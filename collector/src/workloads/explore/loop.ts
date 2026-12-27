@@ -32,7 +32,7 @@ import { resolveFlow, runFlow } from "../flows.js";
 import type { Target } from "../types.js";
 import { a11yGroup, a11yKey, conditionKey, normalizeMessage, type Group } from "./identity.js";
 import { dhash, hamming, isBlank } from "./image.js";
-import { judgeGoal, judgeVisual, type VisualIssue } from "./judge.js";
+import { judgeClaim, judgeGoal, judgeVisual, type VisualIssue } from "./judge.js";
 import { leash, leftApp, ownNodes, snap } from "./leash.js";
 import { Conversation, NO_TOOL_CALL, convertCall, missionPrompt, systemPrompt, type ModelConfig } from "./model.js";
 import { appsOwn, deadTapExcuse, ownLook, usesStubClips } from "./noise.js";
@@ -116,7 +116,7 @@ export type Candidate = {
   /** For visual: which class the judge named. */
   visualClass?: string;
   /** For goal: what the mission wanted, so the replay can ask the judge the same question. */
-  goal?: { goal: string; success: string };
+  goal?: { goal: string; success: string; claim?: string; said?: string | null };
   /** Where it came from: an oracle, the judge, or the agent's own report. */
   source: "oracle" | "judge" | "agent";
   shot: string;
@@ -166,6 +166,9 @@ const BLANK_WAIT_MS = 3000;
 export function modelGone(error: string): boolean {
   return /invalid model identifier|model is unloaded|model_not_found|NotFoundError|no models? loaded|model .* (is )?not (found|loaded)/i.test(error);
 }
+
+/** What is taken off the table once a page has been read to its end. */
+const SCROLLS = ["mobile_scroll", "mobile_swipe"];
 
 /** A turn that failed in transport or at the server, rather than a reply that broke the rules. */
 export function endpointFailure(error: string | undefined): boolean {
@@ -332,6 +335,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
   let lastLook: string | null = null;
   let lastTurnError: string | undefined;
   let rewarms = 0;
+  let scrollsInARow = 0;
   // Did anything touch the device after the last look? When not, that look
   // is the end state the model answered from.
   let actedSinceLook = false;
@@ -514,14 +518,23 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     extra.push(place.newEver ? `This screen ("${place.entry.name}") is new: no run has seen it before.`
       : place.newThisRun ? `This screen ("${place.entry.name}") is new this run.`
       : `You have been on "${place.entry.name}" before.`);
-    if (i - lastNewStep >= 10) {
+    if (m.claim && i - lastNewStep >= 2) {
+      // "Go somewhere you have not been" drove the tester off the very page
+      // that answered the claim, twice (2026-12-27).
+      extra.push("<harness>No new screen since your last steps. If this is the screen where it should be, you are done: finish now with `answer`, WORKS: if it is as they say, FAILS: if it is missing or different. If it is another screen, go to the right one.</harness>");
+    } else if (!m.claim && i - lastNewStep >= 10) {
       const un = d.map.unvisited(5).map((s) => `"${s.name}"`);
       extra.push(`<harness>No new screen for ${i - lastNewStep} steps. Go somewhere you have not been${un.length ? `, for example ${un.join(", ")}` : ""}.</harness>`);
     }
     for (const n of notices) extra.push(`<harness>${n}</harness>`);
     if (i === maxSteps - 2) extra.push("<harness>Two steps left. Finish with `answer` soon.</harness>");
 
-    const turn = await conv.next(obs, results, extra);
+    // The end of the page has been reached. Told twenty times to answer, the
+    // explorer scrolled a page that does not scroll until its steps were gone.
+    const readWhole = !!m.claim && sameScreenRun >= 3 && scrollsInARow >= 3;
+    if (readWhole) extra.push("<harness>You have read all of this screen: it does not scroll any further. Finish with `answer`, or go to another screen.</harness>");
+    const without = readWhole ? SCROLLS : [];
+    const turn = await conv.next(obs, results, extra, without);
     results = [];
     stats.modelMs.push(turn.ms);
     if (turn.usage.promptTokens !== null) stats.promptTokens.push(turn.usage.promptTokens);
@@ -538,6 +551,15 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     };
 
     lastTurnError = turn.error;
+    // A claim answered in plain words is answered. The model wrote "WORKS: ..."
+    // four times without calling the tool, and the mission ended as given up.
+    const inWords = m.claim && (!turn.error || turn.error === NO_TOOL_CALL) && turn.calls.length === 0 ? /(?:^|\n|answer:)[\s*"`]*((?:WORKS|FAILS|NEEDS):[^\n]+)/i.exec(turn.text) : null;
+    if (inWords) {
+      answer = inWords[1].trim();
+      stats.endedBy = "answer";
+      steps.push(step);
+      break;
+    }
     if (turn.calls.length === 0) {
       stats.errors++;
       // The model was unloaded under us: load it again and take the step
@@ -557,6 +579,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // --- leash and act ----------------------------------------------------
     let done = false;
     for (const call of turn.calls) {
+      if (without.includes(call.name)) { results.push("error: this screen does not scroll any further"); continue; }
       const converted = convertCall(call, obs.width, obs.height, caps);
       const answers: string[] = [];
       for (const c of converted) {
@@ -623,6 +646,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
       }
       results.push(answers.join("; ") || "ok");
     }
+    if (step.actions.length) scrollsInARow = step.actions.every((a) => a.kind === "scroll" || a.kind === "swipe") ? scrollsInARow + 1 : 0;
 
     // --- crashes ------------------------------------------------------------
     const cr: CrashReport = await actuator.crashes(appId).catch((e) => ({ count: 0, signatures: [], excerpt: "", problems: [(e as Error).message] }));
@@ -701,12 +725,14 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     const end = ownLook(final, appId) ? final : lastOwn;
     if (judgeable && end && d.judge && m.success && !m.check && !d.disabledChecks?.includes("goal")) {
       endScreen = screenLines(end.nodes);
-      const g = await judgeGoal(d.judge, end.png, m.goal, m.success, end.nodes, walkText(walk), { stubClips: stub });
+      const g = m.claim
+        ? await judgeClaim(d.judge, end.png, { goal: m.goal, success: m.success, claim: m.claim }, end.nodes, walkText(walk), answer, { stubClips: stub })
+        : await judgeGoal(d.judge, end.png, m.goal, m.success, end.nodes, walkText(walk), { stubClips: stub });
       goal = { met: g.met, reason: g.reason };
       if (g.met === false) {
         candidates.push({
           check: "goal", severity: "medium", source: "judge", key: m.id, group: { parts: [m.id, condition], perScreen: false, formerKeys: [m.id] }, step: stats.steps, screen: finalScreen,
-          upTo: executed.length, shot: "final.png", goal: { goal: m.goal, success: m.success },
+          upTo: executed.length, shot: "final.png", goal: { goal: m.goal, success: m.success, ...(m.claim ? { claim: m.claim, said: answer } : {}) },
           title: `"${m.title}" did not hold`, detail: `${m.success} — but: ${g.reason}`,
         });
       }
@@ -864,7 +890,11 @@ async function checkAgain(
       await sleep(800);
       const now = await a.observe();
       const o = seen?.last && !ownLook(now, d.appId) ? seen.last : now;
-      const g = await judgeGoal(d.judge, o.png, c.goal.goal, c.goal.success, o.nodes, seen ? walkText(seen.walk) : "", { stubClips: stub });
+      const walk = seen ? walkText(seen.walk) : "";
+      const { claim } = c.goal;
+      const g = claim
+        ? await judgeClaim(d.judge, o.png, { ...c.goal, claim }, o.nodes, walk, c.goal.said ?? null, { stubClips: stub })
+        : await judgeGoal(d.judge, o.png, c.goal.goal, c.goal.success, o.nodes, walk, { stubClips: stub });
       return { hit: g.met === false, note: g.reason };
     }
     default:

@@ -142,6 +142,26 @@ const tvTools = (keys: readonly Key[]): ToolDef[] => [
   fn("tv_type", "Type text into the focused text field (an on-screen keyboard must be up).", { text: { type: "string" } }, ["text"]),
 ];
 
+/**
+ * Why a reply cannot be used: another model wrote it. Null when it is the one asked for, or when the server does not say.
+ *
+ * LM Studio with one chat model loaded gives that model every request, whatever
+ * name was asked for. On 2026-12-27 the 35B driver was unloaded in the middle
+ * of a run and a 4B model drove the phone and answered for it, with nothing in
+ * the reply's status to show it. LM Studio puts the name of the model that
+ * wrote the reply in `system_fingerprint`; LiteLLM passes it on and names the
+ * model it asked for in a header. Other servers use the field for a build
+ * number, so only LM Studio's is read.
+ */
+export function otherModel(headers: Headers, body: Record<string, unknown>, asked: string): string | null {
+  const wrote = typeof body.system_fingerprint === "string" ? body.system_fingerprint : "";
+  const through = /^lm_studio\/(.+)$/.exec(headers.get("x-litellm-model-name") ?? "")?.[1];
+  if (!wrote || (!through && body.model !== wrote)) return null;
+  const plain = (s: string) => (s.split("/").pop() ?? s).toLowerCase().replace(/[-_.@](gguf|mlx)$/, "");
+  const wanted = plain(through ?? asked), got = plain(wrote);
+  return wanted === got ? null : `the model is unloaded: ${wrote} answered for ${through ?? asked}`;
+}
+
 export function toolsFor(caps: ActuatorCaps): ToolDef[] {
   if (caps.surface === "dpad") return [...tvTools(caps.keys), ...SHARED_TOOLS];
   const extra: ToolDef[] = [];
@@ -281,9 +301,10 @@ export class Conversation {
    *
    * `results` answers the previous turn's calls, one string per call in
    * order. A missing answer is filled with "ok" because the API refuses a
-   * conversation with an unanswered tool call.
+   * conversation with an unanswered tool call. `without` names tools that are
+   * not on offer this turn.
    */
-  async next(obs: Observation, results: string[], extraText: string[] = []): Promise<ModelTurn> {
+  async next(obs: Observation, results: string[], extraText: string[] = [], without: readonly string[] = []): Promise<ModelTurn> {
     this.pendingCalls.forEach((c, i) => {
       this.messages.push({ role: "tool", tool_call_id: c.id, content: results[i] ?? "ok" });
     });
@@ -308,7 +329,7 @@ export class Conversation {
     const t0 = Date.now();
     let body: Record<string, unknown>;
     try {
-      body = await this.post();
+      body = await this.post(without);
     } catch (e) {
       // The failed observation stays in the history; the next attempt sends
       // a fresh one after it, which reads to the model as a retry.
@@ -373,7 +394,7 @@ export class Conversation {
     }
   }
 
-  private async post(): Promise<Record<string, unknown>> {
+  private async post(without: readonly string[]): Promise<Record<string, unknown>> {
     const url = `${this.cfg.baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/chat/completions`;
     const res = await fetch(url, {
       method: "POST",
@@ -384,7 +405,7 @@ export class Conversation {
       body: JSON.stringify({
         model: this.cfg.model,
         messages: this.messages,
-        tools: this.tools,
+        tools: this.tools.filter((t) => !without.includes(t.function.name)),
         // "required", because every turn must act: Holo4 on ultra, given a
         // shrunk screenshot and a long mission card, sometimes answered its
         // second turn with the action written as prose ("Click on the Name
@@ -399,7 +420,10 @@ export class Conversation {
     });
     const text = await res.text();
     if (!res.ok) throw new Error(`model endpoint ${res.status}: ${text.slice(0, 300)}`);
-    return JSON.parse(text) as Record<string, unknown>;
+    const body = JSON.parse(text) as Record<string, unknown>;
+    const other = otherModel(res.headers, body, this.cfg.model);
+    if (other) throw new Error(other);
+    return body;
   }
 }
 

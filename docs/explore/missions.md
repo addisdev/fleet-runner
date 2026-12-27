@@ -29,6 +29,7 @@ file. `<app>` is the job's `app_key`.
 | `persona` | yes | Who the model pretends to be, in a sentence |
 | `goal` | yes | What to try, in a sentence or two |
 | `success` | | How the judge decides the goal held, read against the final screen and what appeared on the way. Without it there is no goal check |
+| `claim` | | One claim to settle rather than ground to cover, as an [owed line](owed-lines.md) is: the explorer is told to answer on the screen that shows it instead of moving on, and the claim is checked part by part. Needs a `success` |
 | `budget.steps` | | Model steps, 3 to 300. Default 40 |
 | `budget.minutes` | | Wall time. Default 30 |
 | `surfaces` | | `touch`, `dpad` or both. A card is skipped on a device of the other kind |

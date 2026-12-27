@@ -22,11 +22,11 @@ import { anrSurroundings, escapeInputText, focusLine, launchExtras, parseAnrEven
 import { conditionsFor, parseConditions, parseProcessFontScale } from "./conditions.js";
 import { dhash, hamming, isBlank, shrinkForModel } from "./image.js";
 import { fileable, gatewayKey, missingFlowVars, modelConfigs, paramsProblem, pickCandidates } from "./index.js";
-import { aboutTheKeyboard, goalFrom, parseJsonLoose, visualIssuesFrom } from "./judge.js";
+import { aboutTheKeyboard, goalFrom, nameMissing, parseJsonLoose, visualIssuesFrom } from "./judge.js";
 import { leash, leftApp, snap } from "./leash.js";
 import { benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, screenA11y, type LoopDeps } from "./loop.js";
 import { changedWords, loadMissions, missionProblem, orderMissions } from "./missions.js";
-import { convertCall, elementHints, parseInlineCalls, parseToolCalls } from "./model.js";
+import { convertCall, elementHints, otherModel, parseInlineCalls, parseToolCalls } from "./model.js";
 import { toMaestro, type Executed } from "./replay.js";
 import { asExtras, labLaunchArgs } from "../device.js";
 import { ScreenMap, appNodes, isReading, jaccard, screenName, screenTokens } from "./screenmap.js";
@@ -322,6 +322,7 @@ export async function runExploreChecks(check: Check): Promise<void> {
 
   // --- a whole mission against a fake device and a fake model -----------------
   await missionChecks(check);
+  await claimChecks(check);
 
   // --- the model server dropped the model, the host's Xcode needs installing ---
   const LMSTUDIO_GONE = 'model endpoint 400: {"error":{"message":"litellm.NotFoundError: Lm_studioException - Invalid model identifier \\"holo4-35b-a3b-gguf\\". Please specify a valid downloaded model';
@@ -573,6 +574,122 @@ function fakeModel(script: { name: string; args: Record<string, unknown> }[]): P
       resolve({ server, url: `http://127.0.0.1:${typeof a === "object" && a ? a.port : 0}`, requests });
     });
   });
+}
+
+/** A claim to settle (`Mission.claim`): the owed lines of docs/explore/owed-lines.md. */
+async function claimChecks(check: Check) {
+  let say = "", trueOnes: string[] = [], scrolls = false, writer: string | null = null, achieved = true, problem = "";
+  const offered: boolean[] = [];
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => { body += d; });
+    req.on("end", () => {
+      const q = JSON.parse(body) as { messages: { content: unknown }[]; response_format?: { json_schema?: { name?: string } } };
+      const kind = q.response_format?.json_schema?.name, words = JSON.stringify(q.messages);
+      const reply = (x: unknown) => {
+        res.setHeader("content-type", "application/json");
+        if (writer) res.setHeader("x-litellm-model-name", "lm_studio/driver-35b-gguf");
+        res.end(JSON.stringify({ model: "pilot", ...(writer ? { system_fingerprint: writer } : {}), choices: [{ message: { role: "assistant", content: typeof x === "string" ? x : JSON.stringify(x) } }], usage: {} }));
+      };
+      const last = q.messages[q.messages.length - 1].content as { text?: string }[];
+      if (kind === "claim_checks") { const c = /<<<(.*?)>>>/s.exec(last[0].text!)![1]; return reply({ checks: [{ say: c, instead: `NOT ${c}` }] }); }
+      if (kind === "picture_choices") {
+        const [, x] = /1\. A: <<<(.*?)>>>/s.exec(last[0].text!)!;
+        const real = trueOnes.includes(x.replace(/^NOT /, ""));
+        return reply({ answers: [{ n: 1, seen: "the page", answer: x.startsWith("NOT ") !== real ? "A" : "B" }] });
+      }
+      // The old judge, which calls everything achieved.
+      if (kind === "goal_verdict") return reply({ story: "It was tried.", app_problem: problem, achieved });
+      if (kind) return reply({});
+      asked.push(words);
+      if (scrolls) {
+        const mayScroll = JSON.stringify((q as { tools?: unknown }).tools).includes("mobile_scroll");
+        offered.push(mayScroll);
+        const [name, args] = mayScroll ? ["mobile_scroll", { direction: "down" }] : ["answer", { content: say }];
+        res.setHeader("content-type", "application/json");
+        return res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: `s${offered.length}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] } }], usage: {} }));
+      }
+      return reply(say);
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const dir = mkdtempSync(path.join(os.tmpdir(), "explore-claim-"));
+  const deps = (): LoopDeps => ({
+    actuator: new FakeApp(), appId: "com.fake", appName: "Garden", appFile: null,
+    model: { baseUrl: url, model: "pilot" }, judge: { baseUrl: url, model: "judge" },
+    map: new ScreenMap("fake", path.join(dir, "map")), runDir: dir, night: "n1",
+    log: () => {}, canRunFlows: false, deadline: Date.now() + 60_000,
+  });
+  const card = (claim: string): Mission => ({ id: "c", app: "fake", title: "Owed", persona: "a checker", goal: `Try ${claim}`, success: "it is as they say", claim, budget: { steps: 8 } });
+  try {
+    trueOnes = ["there is a Water button"];
+    say = "The page is open.\nWORKS: The Water button is there.";
+    const yes = await runMission(card("there is a Water button"), deps());
+    check("explore(claim): an answer in plain words is an answer", yes.stats.endedBy === "answer" && yes.answer === "WORKS: The Water button is there.", JSON.stringify(yes.stats));
+    check("explore(claim): and a claim the screen shows is met", yes.goal?.met === true, JSON.stringify(yes.goal));
+
+    say = "Answer: FAILS: There is no Gold button on the page.";
+    const d = deps(), no = await runMission(card("there is a Gold button"), d);
+    check("explore(claim): FAILS with the opposite on the screen is false, in the tester's words", no.goal?.met === false && no.goal.reason === "There is no Gold button on the page.", JSON.stringify(no.goal));
+    const again = await confirm(no.candidates.find((c) => c.check === "goal")!, no, d, 2);
+    check("explore(claim): and a replay asks the same question and agrees", again.reproduced === 2, again.replayNotes.join("; "));
+
+    say = "WORKS: There is no Gold button.";
+    const mixed = await runMission(card("there is a Gold button"), deps());
+    check("explore(claim): a false claim the tester calls working settles nothing", mixed.goal?.met === null && !mixed.candidates.some((c) => c.check === "goal"), JSON.stringify(mixed.goal));
+    say = "FAILS: I see no Water button.";
+    const wrong = await runMission(card("there is a Water button"), deps());
+    check("explore(claim): nor does FAILS when the screen shows it", wrong.goal?.met === null, JSON.stringify(wrong.goal));
+
+    say = "Scroll up.";
+    asked.length = 0;
+    await runMission(card("there is a Water button"), deps());
+    check("explore(claim): on a page with nothing new it is told to answer, not to go elsewhere", asked.some((x) => /finish now with `answer`/.test(x)) && !asked.some((x) => /Go somewhere you have not been/.test(x)), String(asked.length));
+
+    say = "FAILS: There is no Gold button on the page.";
+    scrolls = true;
+    const end = await runMission({ ...card("there is a Gold button"), budget: { steps: 12 } }, deps());
+    check("explore(claim): once a page scrolls no further, scrolling is off the table and it answers",
+      end.stats.endedBy === "answer" && end.goal?.met === false && offered.length <= 6 && offered.slice(0, 3).every(Boolean), `${end.stats.endedBy} ${offered}`);
+    offered.length = 0;
+    await runMission({ ...card("x"), claim: undefined, budget: { steps: 7 } }, deps());
+    check("explore(claim): a mission that explores keeps its scrolling", offered.length === 7 && offered.every(Boolean), String(offered));
+    scrolls = false;
+
+    say = "WORKS: The Water button is there.";
+    writer = "driver-35b";
+    check("explore(claim): the model asked for may answer", (await runMission(card("there is a Water button"), deps())).goal?.met === true);
+    writer = "small-4b";
+    let loads = 0;
+    const swapped = await runMission(card("there is a Water button"), { ...deps(), rewarm: async () => { loads++; if (loads === 2) writer = "driver-35b"; return true; } });
+    check("explore(claim): another model's answer is not taken, and the right one is loaded again", loads === 2 && swapped.goal?.met === true && swapped.stats.errors === 2, `${loads} ${JSON.stringify(swapped.stats)}`);
+    writer = "small-4b";
+    const never = await runMission(card("there is a Water button"), deps());
+    check("explore(claim): nor is it when nothing can load the right one", never.answer === null && never.goal?.met !== true, JSON.stringify([never.answer, never.goal]));
+    writer = null;
+    const list = ["Map", "Basemap", "Outdoors (off)", "Muted (on)"];
+    check("explore(claim): a name the phone does not list, beside one it does, is missing", nameMissing("Basemap has three choices: Muted, Outdoors and Satellite", list)
+      && !nameMissing("Basemap has two choices: Muted and Outdoors", list) && !nameMissing("There is a row called Language", list) && !nameMissing("The Satellite choice is there", []));
+    achieved = false;
+    say = "WORKS: The Water button is there.";
+    check("explore(claim): the tester's WORKS with all of it on the screen stands when the older judge only shrugs", (await runMission(card("there is a Water button"), deps())).goal?.met === true);
+    say = "Looked at the page.\nNEEDS: an account.";
+    check("explore(claim): without the tester's word it does not", (await runMission(card("there is a Water button"), deps())).goal?.met === null);
+    problem = "The page is empty.";
+    say = "WORKS: The Water button is there.";
+    check("explore(claim): nor against a problem it names", (await runMission(card("there is a Water button"), deps())).goal?.met !== true);
+    achieved = true; problem = "";
+    const said = (h: Record<string, string>, b: Record<string, unknown>, asked = "pilot") => otherModel(new Headers(h), b, asked);
+    check("explore(model): LM Studio's own reply is checked against the name asked for",
+      said({}, { model: "small-4b", system_fingerprint: "small-4b" }, "driver-35b") !== null && said({}, { model: "org/driver-35b", system_fingerprint: "org/driver-35b" }, "driver-35b-gguf") === null);
+    check("explore(model): another server's build number is not a model",
+      said({}, { model: "pilot", system_fingerprint: "b6123-abc" }) === null && said({ "x-litellm-model-name": "openai/gpt" }, { system_fingerprint: "fp_1" }) === null && said({}, {}) === null);
+    check("explore(claim): a claim needs a success beside it", missionProblem({ ...card("x"), success: undefined }) !== null && missionProblem(card("x")) === null);
+  } finally {
+    server.close();
+  }
 }
 
 async function missionChecks(check: Check) {
