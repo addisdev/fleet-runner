@@ -22,7 +22,7 @@ import { anrSurroundings, escapeInputText, focusLine, launchExtras, parseAnrEven
 import { conditionsFor, parseConditions, parseProcessFontScale } from "./conditions.js";
 import { dhash, hamming, isBlank, shrinkForModel } from "./image.js";
 import { fileable, gatewayKey, missingFlowVars, modelConfigs, paramsProblem, pickCandidates } from "./index.js";
-import { aboutTheKeyboard, goalFrom, parseJsonLoose, visualIssuesFrom } from "./judge.js";
+import { aboutTheKeyboard, goalFrom, nameMissing, parseJsonLoose, visualIssuesFrom } from "./judge.js";
 import { leash, leftApp, snap } from "./leash.js";
 import { benchCheck, confirm, endpointFailure, fingerprint, modelGone, normalizeMessage, runMission, screenA11y, type LoopDeps } from "./loop.js";
 import { changedWords, loadMissions, missionProblem, orderMissions } from "./missions.js";
@@ -578,7 +578,7 @@ function fakeModel(script: { name: string; args: Record<string, unknown> }[]): P
 
 /** A claim to settle (`Mission.claim`): the owed lines of docs/explore/owed-lines.md. */
 async function claimChecks(check: Check) {
-  let say = "", trueOnes: string[] = [], scrolls = false, writer: string | null = null;
+  let say = "", trueOnes: string[] = [], scrolls = false, writer: string | null = null, achieved = true, problem = "";
   const offered: boolean[] = [];
   const asked: string[] = [];
   const server = createServer((req, res) => {
@@ -600,7 +600,7 @@ async function claimChecks(check: Check) {
         return reply({ answers: [{ n: 1, seen: "the page", answer: x.startsWith("NOT ") !== real ? "A" : "B" }] });
       }
       // The old judge, which calls everything achieved.
-      if (kind === "goal_verdict") return reply({ story: "It was tried.", app_problem: "", achieved: true });
+      if (kind === "goal_verdict") return reply({ story: "It was tried.", app_problem: problem, achieved });
       if (kind) return reply({});
       asked.push(words);
       if (scrolls) {
@@ -669,6 +669,18 @@ async function claimChecks(check: Check) {
     const never = await runMission(card("there is a Water button"), deps());
     check("explore(claim): nor is it when nothing can load the right one", never.answer === null && never.goal?.met !== true, JSON.stringify([never.answer, never.goal]));
     writer = null;
+    const list = ["Map", "Basemap", "Outdoors (off)", "Muted (on)"];
+    check("explore(claim): a name the phone does not list, beside one it does, is missing", nameMissing("Basemap has three choices: Muted, Outdoors and Satellite", list)
+      && !nameMissing("Basemap has two choices: Muted and Outdoors", list) && !nameMissing("There is a row called Language", list) && !nameMissing("The Satellite choice is there", []));
+    achieved = false;
+    say = "WORKS: The Water button is there.";
+    check("explore(claim): the tester's WORKS with all of it on the screen stands when the older judge only shrugs", (await runMission(card("there is a Water button"), deps())).goal?.met === true);
+    say = "Looked at the page.\nNEEDS: an account.";
+    check("explore(claim): without the tester's word it does not", (await runMission(card("there is a Water button"), deps())).goal?.met === null);
+    problem = "The page is empty.";
+    say = "WORKS: The Water button is there.";
+    check("explore(claim): nor against a problem it names", (await runMission(card("there is a Water button"), deps())).goal?.met !== true);
+    achieved = true; problem = "";
     const said = (h: Record<string, string>, b: Record<string, unknown>, asked = "pilot") => otherModel(new Headers(h), b, asked);
     check("explore(model): LM Studio's own reply is checked against the name asked for",
       said({}, { model: "small-4b", system_fingerprint: "small-4b" }, "driver-35b") !== null && said({}, { model: "org/driver-35b", system_fingerprint: "org/driver-35b" }, "driver-35b-gguf") === null);

@@ -246,6 +246,10 @@ export async function judgeGoal(cfg: ModelConfig, png: Buffer, goal: string, suc
  * False needs the tester, who walked there, to have said FAILS, and a part of
  * the claim whose opposite is on the screen: on a page the tester never meant
  * to stop at, everything is missing.
+ *
+ * The tester's own WORKS, with every part of the claim on the screen, outweighs
+ * a `judgeGoal` that only says "not achieved": it read "rows called Widgets and
+ * Privacy and lock" as a wish to lock something. A problem it names still counts.
  */
 export async function judgeClaim(cfg: ModelConfig, png: Buffer, m: { goal: string; success: string; claim: string }, nodes: A11yNode[] | null, walk: string, said: string | null, opts: { stubClips?: boolean } = {}): Promise<{ met: boolean | null; reason: string; ms: number; error?: string }> {
   const works = await judgeWorks(cfg, png, m.claim, screenLines(nodes));
@@ -254,7 +258,9 @@ export async function judgeClaim(cfg: ModelConfig, png: Buffer, m: { goal: strin
   if (!works.shows) return { met: fails && works.against ? false : null, reason: ((fails && works.against ? fails[1].trim() : "") || works.seen).slice(0, 300), ms: works.ms };
   if (fails) return { met: null, reason: `the tester said it fails, and the screen shows it: ${works.seen}`.slice(0, 300), ms: works.ms };
   const g = await judgeGoal(cfg, png, m.goal, m.success, nodes, walk, opts);
-  return { ...g, met: g.met === true ? true : null, ms: works.ms + g.ms };
+  const ms = works.ms + g.ms;
+  if (g.met === null && !g.error && /^\W*WORKS\b/i.test(said ?? "")) return { met: true, reason: works.seen, ms };
+  return { ...g, met: g.met === true ? true : null, ms };
 }
 
 const PICTURE_SCHEMA = {
@@ -360,6 +366,18 @@ export function checksFrom(json: unknown, tried: string): ClaimCheck[] | null {
   return marks(`x ${expected(tried)}`).every((m) => said.includes(m)) && contentWords(expected(tried)).every((w) => kept.has(w)) ? checks : null;
 }
 
+/**
+ * Whether the phone's own list lacks a name the statement gives, on a screen
+ * that has another of its names: "Satellite", beside "Muted" and "Outdoors".
+ * The judge picked a side by the order it was asked in for that one. With none
+ * of the names there it may be another page, which says nothing.
+ */
+export function nameMissing(say: string, screen: string[]): boolean {
+  const names = marks(say).filter((m) => !/^\d/.test(m));
+  const there = plain(screen.join(" | ")).toLowerCase();
+  return names.some((n) => !there.includes(n)) && names.some((n) => there.includes(n));
+}
+
 /** The checks the picture bears out, given the answers to the same pairs asked both ways round. */
 export function choicesAgree(checks: ClaimCheck[], first: unknown, second: unknown): { failed: { check: ClaimCheck; seen: string; against: boolean }[] } | null {
   const read = (json: unknown) => {
@@ -406,7 +424,7 @@ export async function judgeWorks(cfg: ModelConfig, png: Buffer, tried: string, s
   if (error) return { shows: false, seen: "", ms, error };
   const got = choicesAgree(checks, one.json, two.json);
   if (!got) return { shows: false, seen: "", ms, error: "the judge gave no verdict on the picture" };
-  if (got.failed.length) return { shows: false, seen: got.failed.map((f) => `not shown: ${f.check.say} (${f.seen})`).join("; ").slice(0, 300), against: got.failed.some((f) => f.against), ms };
+  if (got.failed.length) return { shows: false, seen: got.failed.map((f) => `not shown: ${f.check.say} (${f.seen})`).join("; ").slice(0, 300), against: got.failed.some((f) => f.against || nameMissing(f.check.say, screen)), ms };
   return { shows: true, seen: `The picture shows it: ${checks.map((c) => c.say.replace(/[.\s]+$/, "")).join("; ")}.`.slice(0, 300), ms };
 }
 
