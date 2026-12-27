@@ -35,13 +35,14 @@ const check = (name: string, cond: boolean, detail = "") => {
 // The fake gradlew honors `aliquant.backend` only while the build script "reads" it.
 const gradlew = `#!/bin/bash
 echo "$*" > args
-backend=""
+backend="" id="com.taylab.aliquant"
 if grep -q aliquant.backend app/build.gradle.kts; then
-  for a in "$@"; do case "$a" in -Paliquant.backend=*) backend="\${a#*=}" ;; esac; done
+  for a in "$@"; do case "$a" in -Paliquant.backend=*) backend="\${a#*=}" ;; -Paliquant.labId=on) id="$id.lab" ;; esac; done
 fi
 out=app/build/generated/source/buildConfig/debug/com/example
 mkdir -p "$out" app/build/outputs/apk/debug
 cat > "$out/BuildConfig.java" <<J
+  public static final String APPLICATION_ID = "$id";
   public static final String BACKEND = "$backend";
   public static final String COLLECTOR_KEY = "";
   public static final Boolean COMMUNITY = false;
@@ -87,6 +88,7 @@ try {
   const app = path.join(builds, "aliquant", "android");
   const first = await build();
   check("a build that took the lab backend is uploaded", first.code === 0 && uploads.join() === "aliquant-android android apk:lab", first.out + uploads.join());
+  check("it was asked for the lab's own package name", readFileSync(path.join(app, "args"), "utf8").includes("-Paliquant.labId=on"));
   check("its build folder is removed", !existsSync(path.join(app, "app", "build")));
 
   const again = await build();

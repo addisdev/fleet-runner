@@ -62,6 +62,10 @@ export type A11yNode = {
   scrollable?: boolean;
   /** A switch or checkbox that is on. Lets "nothing changed" notice a toggle. */
   checked?: boolean;
+  /** Can be on or off, so `checked: false` means off rather than nothing. */
+  checkable?: boolean;
+  /** The chosen one of several, such as the open tab. */
+  selected?: boolean;
   /** The Android package that drew it. Absent where the source does not say. */
   pkg?: string;
 };
@@ -144,6 +148,8 @@ export function parseUiautomatorDump(xml: string): { nodes: A11yNode[]; problem:
       focused: a["focused"] === "true",
       scrollable: a["scrollable"] === "true",
       checked: a["checked"] === "true",
+      checkable: a["checkable"] === "true",
+      selected: a["selected"] === "true",
       ...(a["package"] ? { pkg: a["package"] } : {}),
     });
     if (m[2] !== "/") depth += 1;

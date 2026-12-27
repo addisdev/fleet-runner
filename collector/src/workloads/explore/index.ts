@@ -460,7 +460,7 @@ export async function run_(job: Job, ctx: WorkloadCtx): Promise<void> {
           for (const s of result.steps) names.set(s.screen, map.byId(s.screen)?.name ?? s.screen);
           writeFileSync(path.join(runDir, "trajectory.json"), JSON.stringify({
             job: job.job_id, device: t.id, mission: m, condition: condName, stats: result.stats, answer: result.answer,
-            goal: result.goal, bench: result.bench, steps: result.steps, executed: result.executed,
+            goal: result.goal, bench: result.bench, end_screen: result.endScreen, steps: result.steps, executed: result.executed,
             candidates: result.candidates.map(({ screen, ...c }) => ({ ...c, screen: screen.id, screen_name: screen.name })),
           }, null, 1));
           const sheet = trajectorySheet({

@@ -792,6 +792,22 @@ async function cutOffChecks(check: Check) {
     const rh = await runMission(bench, hiding);
     check("explore(bench): an end state gone by the final look counts if the model answered from it",
       rh.bench?.passed === true && /when the model last looked/.test(rh.bench.detail), JSON.stringify(rh.bench));
+
+    // A phone that names its screen before it draws it.
+    class SlowToDraw extends FakeApp {
+      looks = 0;
+      constructor(private blankFor: number) { super(); }
+      override async observe(): Promise<Observation> {
+        const o = await super.observe();
+        const words = ["Water", "Rain", "Wind"].map((text, i) => ({ ...(o.nodes ?? [])[0], id: `w${i}`, text }));
+        return ++this.looks <= this.blankFor ? { ...o, png: PNG.sync.write(new PNG({ width: 100, height: 200 })), nodes: words as Observation["nodes"] } : o;
+      }
+    }
+    const slow = new SlowToDraw(2);
+    const rs = await runMission(bench, { ...deps(), actuator: slow, blankWaitMs: 1 });
+    check("explore: a first screen that is drawn late is waited for", rs.bench?.passed === true && slow.looks > 2, JSON.stringify(rs.bench));
+    const never = await runMission(bench, { ...deps(), actuator: new SlowToDraw(99), blankWaitMs: 1 }).then(() => "", (e: Error) => e.message);
+    check("explore: a phone that never shows its screen is still refused", /blank screenshots/.test(never), never);
   } finally {
     p.server.close();
     j.server.close();

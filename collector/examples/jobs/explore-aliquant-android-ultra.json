@@ -19,7 +19,7 @@
     "max_attempts": 1
   },
   "params": {
-    "app_id": "com.taylab.aliquant",
+    "app_id": "com.taylab.aliquant.lab",
     "app_name": "Aliquant",
     "app_key": "aliquant-android",
     "surface": "touch",

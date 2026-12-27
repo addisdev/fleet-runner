@@ -245,11 +245,13 @@ for name in "${apps[@]}"; do
     # Aliquant's debug build talks to production unless told otherwise. `lab` is the
     # device lab's throwaway stack on the phone's own loopback (127.0.0.1:54421),
     # which only its stranger runs forward with adb reverse: here nothing answers.
-    # A lab build also never opens Play's purchase sheet.
+    # A lab build also never opens Play's purchase sheet. `labId` names the package
+    # com.taylab.aliquant.lab: a phone that has the store's copy refuses a debug
+    # build of the same package, whatever its version (2026-12-27).
     aliquant-android)
       gradle_build "$dir" "$file" "$blog" \
-        "-Paliquant.backend=lab -Paliquant.community=off -Paliquant.spine=off" \
-        'BACKEND = "lab"' 'COLLECTOR_KEY = ""' 'COMMUNITY = false' 'IDENTITY_SPINE = false' || { log "$name: build failed"; failed=1; continue; } ;;
+        "-Paliquant.backend=lab -Paliquant.labId=on -Paliquant.community=off -Paliquant.spine=off" \
+        'BACKEND = "lab"' 'APPLICATION_ID = "com.taylab.aliquant.lab"' 'COLLECTOR_KEY = ""' 'COMMUNITY = false' 'IDENTITY_SPINE = false' || { log "$name: build failed"; failed=1; continue; } ;;
     greenfolio-ios)
       xcode_build "$dir" GreenFolio iphonesimulator "generic/platform=iOS Simulator" "$file" "$blog" || { log "$name: build failed"; failed=1; continue; } ;;
     dozehound-tvos)

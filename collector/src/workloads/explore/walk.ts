@@ -32,6 +32,30 @@ export function visibleTexts(nodes: A11yNode[] | null): string[] {
   return [...out];
 }
 
+/**
+ * The text on a screen, top to bottom, with "(on)" or "(off)" after what names
+ * a switch or a choice, and "(selected)" after an open tab: `Miles (on)`. Compose draws a choice as a control with
+ * no text around a text with no state, so a control's name is the first text
+ * inside its bounds. A screenshot shows a choice only by its color, and the
+ * judge read those wrong (2026-12-27).
+ */
+export function screenLines(nodes: A11yNode[] | null): string[] {
+  const mine = appNodes(nodes ?? []);
+  const words = (n: A11yNode) => (n.text || n.label).replace(/\s+/g, " ").trim();
+  const state = new Map<A11yNode, string>();
+  for (const c of mine) {
+    if (!c.checkable && !c.selected) continue;
+    const b = c.bounds;
+    const name = words(c) ? c : b && mine.find((n) => {
+      if (n === c || n.checkable || !words(n) || !n.bounds) return false;
+      const x = n.bounds.x + n.bounds.w / 2, y = n.bounds.y + n.bounds.h / 2;
+      return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+    });
+    if (name) state.set(name, !c.checkable ? " (selected)" : c.checked ? " (on)" : " (off)");
+  }
+  return mine.filter(words).slice(0, 120).map((n) => `${words(n).slice(0, 140)}${state.get(n) ?? ""}`);
+}
+
 /** The app did not carry on from where it was: whatever Back would have returned to is gone. */
 export const RESTARTED = "(the app crashed and was restarted)";
 export const BROUGHT_BACK = "(the tester left the app, and the harness brought it back)";
