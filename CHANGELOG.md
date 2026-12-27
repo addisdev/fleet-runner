@@ -18,6 +18,7 @@ a CI job fails when they disagree.
 
 ### Fixed
 
+- **A false owed line no longer passes on a picture that contradicts it.** Asked whether a picture showed a line to be true, the judge changed the line to fit: a page with two choices "had" the three it was asked about. The line is now taken apart before the picture is seen, each part is asked against its opposite in both orders, and numbers and switches are read from the phone's own list of the screen, which explore runs now keep as `end_screen`.
 - **An owed line that names a setting called "Outdoors" is tried.** The reader took the word anywhere for a trip outside and turned the line away for good. It now has to be used as one ("can be read outdoors").
 - **An owed line about something the app does not have is looked for.** Told to change a language an app does not offer, the explorer spent the night's steps on a button only the test build has. It is now told to go where the thing should be and say it is missing, and a config can carry a short note about the test build (`apps[].about`).
 - **A build the phone will not take says why.** An explore job kept adb's message only up to the build's path, which cut off the reason. It now says it in words, such as that the copy on the phone was signed with another key. The owed-lines comment says the same, and the night that met it ends red, because a refusal like that comes back every night.

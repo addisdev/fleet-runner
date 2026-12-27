@@ -31,7 +31,7 @@ import { promisify } from "node:util";
 import { NIGHT, lastLine, nightEnd, nightManifestMinutes, nightStart, releaseCommand, warmRefusedForMemory } from "../src/workloads/explore/night.js";
 import {
   MARKER, NEED_WORDS, cardFor, comment, commitsIn, didNotRun, installRefusal, isClaim, jobAppKey, jobFor, lineId, missionId, modelSaid, needOf, parseOwed, readConfig, readRow,
-  settleClaim, tally, type MissionRow, type Outcome, type OwedApp, type OwedConfig, type OwedLine,
+  settleClaim, tally, type Claim, type MissionRow, type Outcome, type OwedApp, type OwedConfig, type OwedLine,
 } from "../src/workloads/explore/owed.js";
 
 const run = promisify(execFile);
@@ -319,21 +319,35 @@ async function phoneProblem(app: OwedApp, waitMin: number): Promise<string | nul
 
 type JobReport = { status: string; last_error?: string | null; results?: { payload?: { missions?: MissionRow[]; error?: string } }[] };
 const OVER = ["done", "failed", "cancelled", "skipped"];
-type Judge = (png: Buffer, tried: string, conclusion: string) => Promise<{ shows: boolean; seen: string; error?: string }>;
+type Judge = (png: Buffer, tried: string, claim: Claim, screen: string[]) => Promise<{ shows: boolean; seen: string; error?: string }>;
 
-async function artifact(sha: string): Promise<Buffer | null> {
+async function file(sha: string): Promise<Buffer | null> {
   if (!/^[0-9a-f]{64}$/.test(sha)) return null;
   const res = await fetch(`${BASE}/artifacts/${sha}`, { signal: AbortSignal.timeout(30_000) });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`the brain answered ${res.status} for a picture`);
-  const b = Buffer.from(await res.arrayBuffer());
-  return b.subarray(1, 4).toString("latin1") === "PNG" ? b : null;
+  if (!res.ok) throw new Error(`the brain answered ${res.status} for a run's file`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** A run's file, when it is a picture. */
+async function artifact(sha: string): Promise<Buffer | null> {
+  const b = await file(sha);
+  return b?.subarray(1, 4).toString("latin1") === "PNG" ? b : null;
 }
 
 /** Keep the proof: a run's own pictures are cleaned up after seven days, and a comment outlives that. */
 async function keep(sha: string, why: string): Promise<void> {
   const r = await brain(`/api/artifacts/${sha}/pin`, { method: "POST", body: { pinned: true, reason: why } });
   if (r.status !== 200) throw new Error(`the brain answered ${r.status} when asked to keep a picture`);
+}
+
+/** What the phone listed on the run's last screen. Empty when its executor is from before that was kept. */
+async function endScreen(row: MissionRow): Promise<string[]> {
+  const kept = await file(row.artifacts?.trajectory ?? "");
+  try {
+    const lines = kept && (JSON.parse(kept.toString("utf8")) as { end_screen?: unknown }).end_screen;
+    return Array.isArray(lines) ? lines.map(String) : [];
+  } catch { return []; }
 }
 
 /** Turn a finished job into answers. Leaves the job on the books while a picture could not be judged. */
@@ -374,7 +388,7 @@ async function settle(s: State, cfg: OwedConfig, jobId: string, judge: Judge): P
         const png = await artifact(read.picture);
         if (!png) outcome = { answer: "could not be tried", reason: "No picture of the result was kept.", again: true };
         else {
-          const seen = await judge(png, line.text, read.conclusion);
+          const seen = await judge(png, line.text, read, read.answer === "works" ? await endScreen(row) : []);
           if (seen.error && !old) throw new Error(`nobody could look at the picture: ${seen.error}`);
           outcome = settleClaim(read, seen.error ? { shows: false, seen: seen.error } : seen);
         }
@@ -469,13 +483,13 @@ async function main(): Promise<number> {
 
   // The judge is the explorer's own, asked a narrower question. Loaded late:
   // a dry run and a night with nothing to read need none of it.
-  const judge: Judge = async (png, tried, conclusion) => {
+  const judge: Judge = async (png, tried, claim, screen) => {
     const { modelConfigs, gatewayKey } = await import("../src/workloads/explore/index.js");
-    const { judgePicture } = await import("../src/workloads/explore/judge.js");
+    const { judgePicture, judgeWorks } = await import("../src/workloads/explore/judge.js");
     const { judge: j } = modelConfigs({ app_id: "owed", model: cfg.model, judge: cfg.judge });
     if (!j) return { shows: false, seen: "", error: "the config switches the judge off" };
     j.apiKey = await gatewayKey();
-    return judgePicture(j, png, tried, conclusion);
+    return claim.answer === "works" ? judgeWorks(j, png, tried, screen) : judgePicture(j, png, tried, claim.conclusion);
   };
 
   const warm = arg("--warm");

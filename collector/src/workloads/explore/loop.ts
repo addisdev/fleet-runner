@@ -40,7 +40,7 @@ import { replayThrough, type Executed } from "./replay.js";
 import { describeAction } from "./report.js";
 import { appNodes, screenName, type ScreenEntry, type ScreenMap } from "./screenmap.js";
 import type { Action, Actuator, CheckName, CrashReport, Mission, Observation, TrajectoryStep } from "./types.js";
-import { BROUGHT_BACK, RESTARTED, visibleTexts, walkText, type WalkStep } from "./walk.js";
+import { BROUGHT_BACK, RESTARTED, screenLines, visibleTexts, walkText, type WalkStep } from "./walk.js";
 
 /** The keys an identity is built from moved to identity.ts; these names are still part of the loop. */
 export { a11yKey, fingerprint, normalizeMessage } from "./identity.js";
@@ -130,6 +130,8 @@ export type MissionResult = {
   candidates: Candidate[];
   answer: string | null;
   goal: { met: boolean | null; reason: string } | null;
+  /** What the phone listed on the screen the goal was judged on (`screenLines`). */
+  endScreen?: string[];
   /** For bench missions: did the final screen satisfy `mission.check`? */
   bench: { passed: boolean; detail: string } | null;
   /**
@@ -653,6 +655,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
 
   // --- the end state --------------------------------------------------------
   let goal: MissionResult["goal"] = null;
+  let endScreen: string[] | undefined;
   let bench: MissionResult["bench"] = null;
   // Cut off by the model server or the device, the end state is wherever the
   // mission was left, not where the app took it: judging it would file the
@@ -697,6 +700,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     // home screen on top of it says nothing about the goal.
     const end = ownLook(final, appId) ? final : lastOwn;
     if (judgeable && end && d.judge && m.success && !m.check && !d.disabledChecks?.includes("goal")) {
+      endScreen = screenLines(end.nodes);
       const g = await judgeGoal(d.judge, end.png, m.goal, m.success, end.nodes, walkText(walk), { stubClips: stub });
       goal = { met: g.met, reason: g.reason };
       if (g.met === false) {
@@ -709,7 +713,7 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     }
   }
   d.map.save();
-  return { mission: m, steps, executed, candidates, answer, goal, bench, screen, stats, walk, ...(cutOff ? { cutOff } : {}) };
+  return { mission: m, steps, executed, candidates, answer, goal, bench, screen, stats, walk, ...(endScreen ? { endScreen } : {}), ...(cutOff ? { cutOff } : {}) };
 }
 
 /** How long to let the screen settle after an action before looking again. */

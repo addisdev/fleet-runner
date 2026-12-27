@@ -10,6 +10,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 import { specProblems } from "../src/api/v1/spec-check.js";
+import { parseUiautomatorDump } from "../src/a11y-tree.js";
+import { checksFrom, choicesAgree } from "../src/workloads/explore/judge.js";
+import { screenLines } from "../src/workloads/explore/walk.js";
 import { leash } from "../src/workloads/explore/leash.js";
 import { missionProblem } from "../src/workloads/explore/missions.js";
 import type { Mission } from "../src/workloads/explore/types.js";
@@ -94,6 +97,25 @@ check("stuck, given up, cut off, skipped, broken or crashed is no answer",
   [{ ended_by: "stuck" }, { ended_by: "model" }, { ended_by: "device" }, { cut_off: "gone" }, { skipped: "no room" }, { error: "setup" }, { crashes: 1 }].every((r) => reads(r) === no));
 check("what it needs is for a person, not for tomorrow night", reads({ answer: "NEEDS: account to see it" }) === "could not be tried" && reads({ goal: { met: null, reason: "" }, refused: { purchase: 2 } }) === "could not be tried");
 const claim = readRow(good);
+// The claim comes apart before the picture is seen, and nothing in it may get lost.
+const TRIED = "Open You, then Settings, then Map, and check that Basemap has three choices: Muted, Outdoors and Satellite";
+const pair = (say: string) => ({ say, instead: `Not: ${say}` });
+check("a claim taken apart keeps every name", checksFrom({ checks: [pair("Basemap has three choices"), pair("Muted is a choice"), pair("Outdoors is a choice"), pair("Satellite is a choice")] }, TRIED)?.length === 4);
+check("a lost name is no claim", checksFrom({ checks: [pair("Basemap has three choices"), pair("Muted is a choice"), pair("Outdoors is a choice")] }, TRIED) === null);
+check("a changed number is no claim", checksFrom({ checks: [pair("Hot tub shows $6,000 of $9,500")] }, "check that Hot tub shows $6,000 of $9,000") === null && checksFrom({ checks: [pair("Hot tub shows $6,000.00 of $9,000")] }, "check that Hot tub shows $6,000 of $9,000") !== null);
+check("nor is a lost plain word", checksFrom({ checks: [pair("The button Start on this phone is there")] }, "check that the buttons Start on this phone and I have an invite are there") === null);
+{
+  const two = [pair("Units is set to Miles"), pair("There is a Save button")];
+  const ans = (...a: string[]) => ({ answers: a.map((answer, i) => ({ n: i + 1, seen: `saw ${i + 1}`, answer })) });
+  check("a part counts when it is chosen both ways round", choicesAgree(two, ans("A", "A"), ans("B", "B"))?.failed.length === 0);
+  check("the same letter twice is a habit, not an answer", choicesAgree(two, ans("A", "A"), ans("A", "B"))?.failed.map((f) => f.check.say).join() === "Units is set to Miles");
+  check("neither, or no answer for a part, fails it", choicesAgree(two, ans("A", "neither"), ans("B"))?.failed.length === 1 && choicesAgree(two, {}, ans("B", "B")) === null);
+}
+{
+  const node = (a: string, inner = "") => `<node class="android.view.View" package="x" enabled="true" ${a}>${inner}</node>`;
+  const xml = `<hierarchy>${node('text="Units" bounds="[0,0][100,40]"')}${node('checkable="true" checked="false" bounds="[0,50][50,90]"', node('text="Kilometers" bounds="[5,55][45,85]"'))}${node('checkable="true" checked="true" bounds="[50,50][100,90]"', node('text="Miles" bounds="[55,55][95,85]"'))}${node('selected="true" bounds="[0,100][50,140]"', node('text="You" bounds="[5,105][45,135]"'))}${node('text="Play" bounds="[55,105][95,135]"')}</hierarchy>`;
+  check("the phone's list says what is on, off and open", screenLines(parseUiautomatorDump(xml).nodes).join(" | ") === "Units | Kilometers (off) | Miles (on) | You (selected) | Play", screenLines(parseUiautomatorDump(xml).nodes).join(" | "));
+}
 check("a picture that does not show it is no answer", isClaim(claim) && settleClaim(claim, { shows: false, seen: "a list" }).answer === "could not be tried" && settleClaim(claim, { shows: true, seen: "The map is open." }).answer === "works");
 const paths = readRow({ error: "setup flow /Users/someone/flows/x.yaml failed on SERIAL123" });
 check("a host's paths and ids stay in the ledger", !isClaim(paths) && !/Users|SERIAL/.test(paths.reason) && /SERIAL/.test(paths.detail ?? ""));
@@ -147,11 +169,12 @@ fail("unexpected " + url);
 
   const png = PNG.sync.write(Object.assign(new PNG({ width: 4, height: 4 }), {}));
   const PIC = createHash("sha256").update(png).digest("hex");
-  const SHEET = sha("sheet");
+  const SHEET = sha("sheet"), RUN = sha("trajectory");
   const brain = {
     build: "develop-aaaaaaa1" as string | null, phone: "online", busy: 0, jobStatus: "done",
     jobs: new Map<string, any>(), pins: new Set<string>(), cards: [] as Mission[], asked: 0,
     row: (_goal: string): MissionRow => good, judge: (_text: string) => ({ shows: true, seen: "The screen shows it." }) as unknown, judgeDown: false,
+    screen: ["Rows", "0", "1", "2", "3", "4"],
   };
   const server = createServer((req, res) => {
     const parts: Buffer[] = [];
@@ -162,13 +185,20 @@ fail("unexpected " + url);
       const body = () => JSON.parse(Buffer.concat(parts).toString("utf8"));
       if (url.startsWith("/api/artifacts?")) return send(200, { artifacts: [{ sha256: sha("pr"), build: "pr-fffffff", platform: "android", channel: "pr" }, ...(brain.build ? [{ sha256: sha("apk"), build: brain.build, platform: "android", channel: null }] : [])] });
       if (url.startsWith("/api/devices/")) return send(200, { status: brain.phone, platform: "android", reserved_for: app.device.reservation, lock: brain.busy-- > 0 ? { job_id: "other" } : null });
+      if (url === `/artifacts/${RUN}`) return send(200, { end_screen: brain.screen });
       if (url === `/artifacts/${PIC}`) { res.writeHead(200); return res.end(png); }
       const pin = /^\/api\/artifacts\/(\w+)\/pin$/.exec(url);
       if (pin) { brain.pins.add(pin[1]); return send(200, { ok: true }); }
       if (url === "/v1/chat/completions") {
         brain.asked++;
         if (brain.judgeDown) return send(500, { error: "no model" });
-        return send(200, { choices: [{ message: { content: JSON.stringify(brain.judge(JSON.stringify(body().messages[1]))) } }] });
+        const asked = body(), words = JSON.stringify(asked.messages[1]), kind = asked.response_format?.json_schema?.name;
+        const say = (x: unknown) => send(200, { choices: [{ message: { content: JSON.stringify(x) } }] });
+        // The claim is taken apart without the picture, then each part is asked both ways round.
+        if (kind === "claim_checks") return say({ checks: [{ say: /<<<(.*)>>>/s.exec(asked.messages[1].content[0].text)![1], instead: "It is not there." }] });
+        const got = brain.judge(words) as { shows: boolean; seen: string };
+        if (kind === "picture_choices") return say({ answers: [{ n: 1, seen: got.seen, answer: got.shows === !/A: <<<It is not there/.test(words) ? "A" : "B" }] });
+        return say(got);
       }
       if (url === "/jobs" && req.method === "POST") {
         const spec = body();
@@ -284,8 +314,21 @@ fail("unexpected " + url);
     await night();
     check("a build named after the branch's own last commit has the change too", lineOf("see the merged badge").answer === "works");
 
+    // A number is read from the phone's list, whatever the judge says of the picture.
+    fresh("numbers", [pull("Device: owed — check that Hot tub shows $6,000\nDevice: owed — check that Hot tub shows $7,000")]);
+    brain.row = () => ({ ...good, artifacts: { final: PIC, sheet: SHEET, trajectory: RUN } });
+    brain.screen = ["Hot tub", "$6,000.00 of $9,500.00"];
+    await night();
+    check("a number the phone lists can pass", lineOf("check that Hot tub shows $6,000").answer === "works", JSON.stringify(lineOf("check that Hot tub shows $6,000")));
+    check("one it does not list cannot", lineOf("check that Hot tub shows $7,000").answer === "could not be tried");
+    fresh("no-list", [pull("Device: owed — check that Hot tub shows $6,000")]);
+    await night();
+    check("nor can any number when no list was kept", lineOf("check that Hot tub shows $6,000").answer === "could not be tried");
+
     // Six a night.
     fresh("six", [pull(Array.from({ length: 5 }, (_, i) => `Device: owed — first ${i}`).join("\n")), pull(Array.from({ length: 4 }, (_, i) => `Device: owed — second ${i}`).join("\n"))]);
+    brain.screen = ["0", "1", "2", "3", "4"];
+    brain.row = () => ({ ...good, artifacts: { final: PIC, sheet: SHEET, trajectory: RUN } });
     await night();
     const tried = () => Object.values(state().lines).filter((l) => l.answer).length;
     check("six a night, the oldest pull request first", brain.cards.length === 6 && tried() === 6 && brain.cards.filter((m) => /first/.test(m.goal)).length === 5);
