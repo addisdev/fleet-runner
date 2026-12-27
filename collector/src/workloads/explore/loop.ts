@@ -167,6 +167,12 @@ export function modelGone(error: string): boolean {
   return /invalid model identifier|model is unloaded|model_not_found|NotFoundError|no models? loaded|model .* (is )?not (found|loaded)/i.test(error);
 }
 
+/** The answer in a reply that never called `answer`, or null. The instruction said back ("WORKS: if it is as they say") is none. */
+export function answerInWords(text: string): string | null {
+  const said = /(?:^|\n|answer:)[\s*"`]*((?:WORKS|FAILS|NEEDS):[^\n]+)/i.exec(text)?.[1].trim();
+  return said && !/^\w+:\W*(?:if|when)\b/i.test(said) ? said : null;
+}
+
 /** What is taken off the table once a page has been read to its end. */
 const SCROLLS = ["mobile_scroll", "mobile_swipe"];
 
@@ -551,11 +557,13 @@ export async function runMission(m: Mission, d: LoopDeps): Promise<MissionResult
     };
 
     lastTurnError = turn.error;
-    // A claim answered in plain words is answered. The model wrote "WORKS: ..."
-    // four times without calling the tool, and the mission ended as given up.
-    const inWords = m.claim && (!turn.error || turn.error === NO_TOOL_CALL) && turn.calls.length === 0 ? /(?:^|\n|answer:)[\s*"`]*((?:WORKS|FAILS|NEEDS):[^\n]+)/i.exec(turn.text) : null;
+    // A claim answered in plain words is answered, also when the words come with
+    // a tap: on the right page the model wrote "WORKS: Units is set to Miles" and
+    // tapped on, twenty times over, until it was stuck.
+    const inWords = m.claim && (!turn.error || turn.error === NO_TOOL_CALL) && !turn.calls.some((c) => c.name === "answer") ? answerInWords(turn.text) : null;
     if (inWords) {
-      answer = inWords[1].trim();
+      answer = inWords;
+      stats.steps = i;
       stats.endedBy = "answer";
       steps.push(step);
       break;
