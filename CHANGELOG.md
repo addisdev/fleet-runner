@@ -18,6 +18,9 @@ a CI job fails when they disagree.
 
 ### Fixed
 
+- **An owed line that names a setting called "Outdoors" is tried.** The reader took the word anywhere for a trip outside and turned the line away for good. It now has to be used as one ("can be read outdoors").
+- **A build the phone will not take says why.** An explore job kept adb's message only up to the build's path, which cut off the reason. It now says it in words, such as that the copy on the phone was signed with another key. The owed-lines comment says the same, and the night that met it ends red, because a refusal like that comes back every night.
+- **Aliquant's lab build has its own package name.** On a phone with a tester build from Google Play, the debug build of the same package was refused every time. `nightly-builds.sh` now builds `com.taylab.aliquant.lab` and refuses to upload anything else. ([docs](docs/deploy/explore-on-ultra.md))
 - **An explore mission survives a reply in words only.** The model once wrote "Type 300 into the Amount field" instead of doing it, and its own words, kept in the conversation, made it write the same thing until the mission ended. Such a reply is now left out of what the model reads next, and the next screenshot comes with a note that nothing was done and which tools to call.
 - **Jerv's ride cards see the location they were given.** The setup flow allowed location while the app was running, and Jerv only looks when its screen comes up, so rides worked under a "Location denied" line. The flow now restarts the app. The cards also say what the test build's SANDBOX button is, and the settings card starts on the You tab and cannot start a ride.
 - **A reserved phone that goes quiet raises `device-offline` even when it has no name.** The alert was for named devices only, so a phone kept for one job could fall off its cable and every job sent to it skipped with nothing said.

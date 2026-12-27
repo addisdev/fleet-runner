@@ -22,6 +22,7 @@ import { promisify } from "node:util";
 import { exec } from "../../../fleet-client.js";
 import { parseAndroidDensity, parseUiautomatorDump, type A11yNode } from "../../../a11y-tree.js";
 import { parseCrashLogcat } from "../../../soak-samples.js";
+import { installAnswer } from "../../build-check/phone.js";
 import { ADB } from "../../device.js";
 import type { Target } from "../../types.js";
 import type { Action, Actuator, ActuatorCaps, CrashReport, Key, Observation } from "../types.js";
@@ -303,7 +304,15 @@ export class AndroidActuator implements Actuator {
       // -g grants every runtime permission the manifest asks for, so the
       // explorer starts where a returning user is rather than spending its
       // first steps on dialogs it will see every night.
-      await exec(ADB, ["-s", this.target.id, "install", "-r", "-g", opts.file], { timeout: 180_000 });
+      try {
+        await exec(ADB, ["-s", this.target.id, "install", "-r", "-g", opts.file], { timeout: 180_000 });
+      } catch (e) {
+        // adb's own message is mostly the build's path, and what it is cut to
+        // ended before the reason.
+        const x = e as Error & { stdout?: string; stderr?: string };
+        const said = installAnswer(`${x.stdout ?? ""}\n${x.stderr ?? ""}\n${x.message}`);
+        throw new Error(`${appId} was not installed: ${said.kind === "ok" ? "adb gave no reason" : said.why}`);
+      }
     }
     // `pm clear` can fail while the app's "keeps stopping" dialog is up after
     // a crash (seen on ultra: two replays in a row lost to it). Dismiss what

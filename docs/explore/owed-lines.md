@@ -51,6 +51,10 @@ not show the result, and a line that needs an account, a purchase, a ride or a
 place. A line that needs one of those four is left to a person at once. The
 others are tried on up to three nights.
 
+A phone turns a build down when it already has a copy signed with another key,
+such as one from Google Play. The answer says so and the night ends red, since
+it will happen again: give the lab's build a package name of its own.
+
 A line that is still waiting for a build, or for its turn, has no answer, and a
 pull request where no line has one gets no comment.
 

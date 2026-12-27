@@ -186,7 +186,10 @@ export const NEED_WORDS: Record<Need, string> = {
 export function needOf(text: string): Need | null {
   if (/\b(while|when|once|after|if|be|being|stay|get)\s+(signed|logged)[- ]in\b|\b(after|by) (signing|logging) in\b|\b(your|my|own|real|the owner'?s) (own )?account\b/i.test(text)) return "account";
   if (/\b(real|actual|live) (purchase|payment|charge)\b|\b(buy|purchase|pay for|subscribe to)\b/i.test(text)) return "purchase";
-  if (/\b(on|during|after|take|record|finish) an? (real |live |actual |short |long )?(ride|run|walk|drive|trip)\b|\bwhile (riding|driving|walking|running|moving)\b|\boutdoors?\b/i.test(text)) return "ride";
+  if (/\b(on|during|after|take|record|finish) an? (real |live |actual |short |long )?(ride|run|walk|drive|trip)\b|\bwhile (riding|driving|walking|running|moving)\b/i.test(text)) return "ride";
+  // Lower case only: "works outdoors" is a place to be, "Muted or Outdoors" is a
+  // choice on a settings page, and a refusal here is final (2026-12-27).
+  if (/\boutdoors?\b/.test(text)) return "ride";
   if (/\bat (the )?(home|house|store|shop|gym|office|airport|station)\b(?! (screen|tab|page))|\bon site\b/i.test(text)) return "place";
   return null;
 }
@@ -341,6 +344,15 @@ const NEVER_RAN = "The lab phone did not take part that night.";
 export const didNotRun = (detail: string): Outcome => cannot(NEVER_RAN, true, detail);
 
 /**
+ * Why the phone turned the build down, when it did. Only sentences this
+ * repository wrote: anything else adb says can hold a path or a serial, which
+ * stay in the ledger. It does not fix itself, so the night reports it too.
+ */
+export function installRefusal(error: string | null | undefined): string | null {
+  return /was not installed: (the copy on the phone was signed with another key|the phone already has a newer build|the phone has no room for the app|this phone's Android is older than the app needs|the phone refused the build: INSTALL_[A-Z_]+)$/.exec(error ?? "")?.[1] ?? null;
+}
+
+/**
  * Read one mission's row. Either the outcome is already "could not be tried",
  * or there is a claim, which still has to be shown by its picture.
  */
@@ -349,6 +361,8 @@ export function readRow(row: MissionRow): Outcome | Claim {
     return /no room/i.test(row.skipped) ? cannot("The lab had no room to run it.", true, row.skipped)
       : cannot("The lab phone cannot be set the way it asks for.", false, row.skipped);
   }
+  const refused = installRefusal(row.error);
+  if (refused) return cannot(`The lab phone would not take the build: ${refused}.`, true, row.error);
   if (row.error) return cannot("The lab could not get the app ready to try it.", true, row.error);
   if (row.cut_off) return cannot("The run was cut off before it finished.", true, row.cut_off);
   if (row.ended_by === "model" || row.ended_by === "device") return cannot("The explorer gave up before it finished.", true, `ended by ${row.ended_by}`);

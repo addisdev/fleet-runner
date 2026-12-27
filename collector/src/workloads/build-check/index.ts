@@ -56,7 +56,9 @@ import { isBlank, toJpeg } from "../explore/image.js";
 import type { Actuator, Observation } from "../explore/types.js";
 import type { Job, Target, WorkloadCtx } from "../types.js";
 import { applePhone } from "./apple.js";
-import { Skip, type InstallAnswer, type Phone, type StoreWait, type Tab, type Version } from "./phone.js";
+import { Skip, installAnswer, type InstallAnswer, type Phone, type StoreWait, type Tab, type Version } from "./phone.js";
+
+export { installAnswer };
 
 export type Stage = "install-previous" | "before" | "install" | "open" | "tabs" | "large-text" | "done";
 export type Problem = { stage: Stage; screen: string; kind: "crash" | "blank" | "left_app" | "tab_missing" | "data_lost" | "install"; detail: string };
@@ -166,27 +168,6 @@ export function storePage(nodes: A11yNode[] | null, appName: string): StorePage 
   if (b) return { kind: "press", button: b.t as "Update" | "Install", x: b.x, y: b.y };
   if (own.some((w) => /^(open|play|uninstall|cancel|pending)/i.test(w.t))) return { kind: "current" };
   return { kind: "unread" };
-}
-
-/** What `adb install` said, sorted into what it means for the build. */
-export function installAnswer(out: string | null): InstallAnswer {
-  if (out === null) return { kind: "ok" };
-  const code = /INSTALL_[A-Z_]+/.exec(out)?.[0] ?? "";
-  switch (code) {
-    case "INSTALL_FAILED_OLDER_SDK":
-      return { kind: "skip", why: "this phone's Android is older than the app needs" };
-    case "INSTALL_FAILED_INSUFFICIENT_STORAGE":
-      return { kind: "skip", why: "the phone has no room for the app" };
-    case "INSTALL_FAILED_VERSION_DOWNGRADE":
-      return { kind: "skip", why: "the phone already has a newer build" };
-    case "INSTALL_FAILED_UPDATE_INCOMPATIBLE":
-      return { kind: "signer", why: "the copy on the phone was signed with another key" };
-    default:
-      // No verdict from the package manager means adb never got that far: a
-      // phone unplugged mid-copy is not a build that will not install.
-      if (!code) return { kind: "skip", why: `the phone did not take the install: ${out.trim().slice(-160)}` };
-      return { kind: "fail", why: `the phone refused the build: ${code}` };
-  }
 }
 
 /** versionName and versionCode from `dumpsys package`, or null when it is not installed. */

@@ -30,7 +30,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { NIGHT, lastLine, nightEnd, nightManifestMinutes, nightStart, releaseCommand, warmRefusedForMemory } from "../src/workloads/explore/night.js";
 import {
-  MARKER, NEED_WORDS, cardFor, comment, commitsIn, didNotRun, isClaim, jobAppKey, jobFor, lineId, missionId, modelSaid, needOf, parseOwed, readConfig, readRow,
+  MARKER, NEED_WORDS, cardFor, comment, commitsIn, didNotRun, installRefusal, isClaim, jobAppKey, jobFor, lineId, missionId, modelSaid, needOf, parseOwed, readConfig, readRow,
   settleClaim, tally, type MissionRow, type Outcome, type OwedApp, type OwedConfig, type OwedLine,
 } from "../src/workloads/explore/owed.js";
 
@@ -362,6 +362,8 @@ async function settle(s: State, cfg: OwedConfig, jobId: string, judge: Judge): P
     }
     if (!row) { answer(line, didNotRun(why ?? ""), cfg, facts); continue; }
     const read = readRow(row);
+    const refused = installRefusal(row.error);
+    if (refused) problem(`${line.app}: the phone would not take ${job.build ?? "the build"}: ${refused}`);
     const said = modelSaid(row.answer);
     if (said) facts.explorer_said = `${said.word}: ${said.rest}`.slice(0, 300);
     const sheet = /^[0-9a-f]{64}$/.test(row.artifacts?.sheet ?? "") ? row.artifacts!.sheet! : undefined;

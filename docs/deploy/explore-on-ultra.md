@@ -61,7 +61,9 @@ The two Android apps take their addresses from Gradle properties instead.
 Jerv's debug build refuses any server that is not loopback or a private
 address, and is given `http://127.0.0.1:9` for its sandbox and its flags.
 Aliquant's debug build would use production by default, so it is built with
-`-Paliquant.backend=lab`, which fixes the backend at the phone's own loopback.
+`-Paliquant.backend=lab`, which fixes the backend at the phone's own loopback,
+and with `-Paliquant.labId=on`, which names it `com.taylab.aliquant.lab` so that it
+installs beside a copy from Google Play. A debug key can never update that copy.
 Gradle ignores a `-P` that no script reads, so after each build the script
 reads the generated `BuildConfig` back and refuses to upload an app that was
 not compiled with those values. Neither build has a telemetry key. What they

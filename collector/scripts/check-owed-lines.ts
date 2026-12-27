@@ -44,9 +44,10 @@ check("no more than ten lines from one pull request", many.lines.length === 10 &
 check("an edited line is a new one, and a repo's letter case is not", lineId("a/b", 1, "x") !== lineId("a/b", 1, "y") && lineId("A/b", 1, "x") === lineId("a/B", 1, "x"));
 
 check("what a shelf phone cannot do is known from the words",
-  needOf("see the pause button during a ride") === "ride" && needOf("open Wallet while signed in") === "account" && needOf("finish a real purchase") === "purchase" && needOf("check the banner at the gym") === "place");
+  needOf("see the pause button during a ride") === "ride" && needOf("open Wallet while signed in") === "account" && needOf("finish a real purchase") === "purchase" && needOf("check the banner at the gym") === "place"
+  && needOf("the map can be read outdoors") === "ride");
 check("and what it can do is not refused",
-  ["the sign-in page at the largest text", "the ride list scrolls to its end", "the Home tab in dark mode", "at the home screen, the title is whole", "walk through the welcome pages"].every((t) => needOf(t) === null));
+  ["the sign-in page at the largest text", "the ride list scrolls to its end", "the Home tab in dark mode", "at the home screen, the title is whole", "walk through the welcome pages", "Basemap has three choices: Muted, Outdoors and Satellite"].every((t) => needOf(t) === null));
 check("the commit in a build label", commitsIn("develop-ba259e5033").join() === "ba259e5033" && commitsIn("b227fb9-phone-first-run").join() === "b227fb9"
   && commitsIn("rc-1-g7dc5159").join() === "7dc5159" && commitsIn("20261225-abc1234").join() === "abc1234,20261225" && commitsIn("phones-walkthrough-3").length === 0 && commitsIn(null).length === 0);
 
@@ -93,6 +94,10 @@ const claim = readRow(good);
 check("a picture that does not show it is no answer", isClaim(claim) && settleClaim(claim, { shows: false, seen: "a list" }).answer === "could not be tried" && settleClaim(claim, { shows: true, seen: "The map is open." }).answer === "works");
 const paths = readRow({ error: "setup flow /Users/someone/flows/x.yaml failed on SERIAL123" });
 check("a host's paths and ids stay in the ledger", !isClaim(paths) && !/Users|SERIAL/.test(paths.reason) && /SERIAL/.test(paths.detail ?? ""));
+const turnedDown = readRow({ error: "com.x.app was not installed: the copy on the phone was signed with another key" });
+check("a build the phone turned down says why, and is tried again", !isClaim(turnedDown) && turnedDown.again && turnedDown.reason === "The lab phone would not take the build: the copy on the phone was signed with another key.");
+const unread = readRow({ error: "com.x.app was not installed: the phone did not take the install: /Users/someone/x.apk" });
+check("adb's own words stay in the ledger", !isClaim(unread) && !/Users/.test(unread.reason));
 check("a reason is one sentence", sentence("The title reads Wallet and is whole. The rest is fine.") === "The title reads Wallet and is whole." && sentence("no stop") === "no stop.");
 
 // --- the comment -----------------------------------------------------------------

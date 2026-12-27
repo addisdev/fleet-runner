@@ -6,6 +6,27 @@ export type Tab = { label: string; x: number; y: number };
 export type Version = { name: string; code: number | string };
 export type InstallAnswer = { kind: "ok" } | { kind: "skip" | "signer" | "fail"; why: string };
 
+/** What `adb install` said, sorted into what it means for the build. */
+export function installAnswer(out: string | null): InstallAnswer {
+  if (out === null) return { kind: "ok" };
+  const code = /INSTALL_[A-Z_]+/.exec(out)?.[0] ?? "";
+  switch (code) {
+    case "INSTALL_FAILED_OLDER_SDK":
+      return { kind: "skip", why: "this phone's Android is older than the app needs" };
+    case "INSTALL_FAILED_INSUFFICIENT_STORAGE":
+      return { kind: "skip", why: "the phone has no room for the app" };
+    case "INSTALL_FAILED_VERSION_DOWNGRADE":
+      return { kind: "skip", why: "the phone already has a newer build" };
+    case "INSTALL_FAILED_UPDATE_INCOMPATIBLE":
+      return { kind: "signer", why: "the copy on the phone was signed with another key" };
+    default:
+      // No verdict from the package manager means adb never got that far: a
+      // phone unplugged mid-copy is not a build that will not install.
+      if (!code) return { kind: "skip", why: `the phone did not take the install: ${out.trim().slice(-160)}` };
+      return { kind: "fail", why: `the phone refused the build: ${code}` };
+  }
+}
+
 /** Not an answer about the build: posted as `skipped: ...`, which every reader takes as "did not run". */
 export class Skip extends Error {}
 
