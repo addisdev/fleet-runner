@@ -103,7 +103,7 @@ export function isSimulator(target: Pick<Target, "kind">): boolean {
  *
  * xcodebuild will not guess between a simulator and a device with the same
  * platform, and a mismatch fails before any test starts -- so both halves are
- * spelled out, the same way runXcuitest in executor.ts does for iOS.
+ * spelled out, the same way runXcuitest in host/ui-test.ts does for iOS.
  */
 export function destinationFor(target: Pick<Target, "id" | "platform" | "kind">): string {
   const base = isTv(target) ? "tvOS" : "iOS";
@@ -648,7 +648,7 @@ export class AppleActuator implements Actuator {
    * Signing for a physical device. The project is unsigned (simulators need
    * nothing), so a device build overrides it on the command line with
    * automatic signing for the fleet's team; `-allowProvisioningUpdates` lets
-   * xcodebuild fetch a profile, which -- as runXcuitest in executor.ts notes
+   * xcodebuild fetch a profile, which -- as runXcuitest in host/ui-test.ts notes
    * -- can REGISTER the device with the team, consuming one of its slots.
    */
   private signingArgs(): string[] {
