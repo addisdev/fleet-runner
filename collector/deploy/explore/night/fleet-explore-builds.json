@@ -7,6 +7,7 @@
     "source ~/explore/env.sh && cd ~/fleet-runner/collector && export FLEET_URL=http://127.0.0.1:8789 && bash deploy/explore/nightly-builds.sh"
   ],
   "priority": 19,
+  "early": true,
   "needs_gb": 16,
   "unloads_shelf": false,
   "max_minutes": 75,
