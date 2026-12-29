@@ -762,7 +762,9 @@ plus the built HTML.
 | `wait_ms` | how long the page gets to build itself after it loads; 3000, at most 15000 |
 | `max_bytes` | where the HTML, and the text, are cut; 2,000,000 |
 
-The answer is the `web_read` object on the `web:read` result row:
+The answer is the `web_read` object on the `web:read` result row, which
+`fleetr results read-1 --device web:read --json --payload` prints under
+`items[0].payload`:
 
 | `outcome` | Job closes as | Means |
 |---|---|---|

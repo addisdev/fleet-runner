@@ -62,7 +62,7 @@ the file name to write. `--out -` writes to stdout.
 | `fleetr job ID` · `fleetr wait ID [--timeout S]` | The verdict now, or when it finishes (default 1800 s); exits with the verdict |
 | `fleetr cancel ID [--reason R]` | Cancel; cascades over a fan-out and fails whatever waited on it |
 | `fleetr retry ID [--device ID] [--pool P] [--wait]` | Run again under a new id; `--wait` waits and exits with the verdict |
-| `fleetr results [JOB] [--device] [--workload] [--job] [--failures] [--limit N]` | Result rows, final rows only unless a job is named; default 20 |
+| `fleetr results [JOB] [--device] [--workload] [--job] [--failures] [--limit N] [--json --payload]` | Result rows, final rows only unless a job is named; default 20. `--payload` adds the whole row each runner posted, and needs `--json` |
 | `fleetr flaky [--device ID] [--app NAME]` | Builds that both passed and failed on one device |
 | `fleetr findings [--app A] [--state open\|triaged\|all] [--verdict V] [--check C] [--since 24h] [--limit N] [--page N]` | What night QA found, newest sighting first; default 50 per page |
 | `fleetr finding ID [--flow FILE\|-]` | One finding: steps, evidence, regression test, verdict history. `--flow` writes its Maestro (or tvloop) replay flow; `-` or no file is stdout |
