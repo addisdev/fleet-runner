@@ -16,16 +16,6 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
-### Added
-
-- **`web-read`: read a public page that builds itself with scripts.** For a
-  reader that follows robots.txt and got an empty shell. One URL, one fresh
-  headless browser, and back come the visible text and the built HTML. It sends
-  the caller's own `user_agent` exactly as given, never clicks, types or signs
-  in, opens public addresses only, and takes a human check as a refusal: those
-  jobs close as `skipped` with no content, never as a pass.
-  ([#198](https://github.com/addisdev/fleet-runner/pull/198))
-
 ### Fixed
 
 - **Google Play over an app right after its update is not the app leaving.** Seconds after an update Play's own page can come back over an app that had already opened, and the tester build check failed the build for it. The check now keeps that picture, opens the app again and presses the tab once more. The second time it is a failure.
@@ -47,6 +37,8 @@ a CI job fails when they disagree.
 
 ### Added
 
+- **`web-read`: read a public page that builds itself with scripts.** For a reader that follows robots.txt and got an empty shell. One URL, one fresh headless browser, and back come the visible text and the built HTML. It sends the caller's own `user_agent` exactly as given, never clicks, types or signs in, opens public addresses only, and takes a human check as a refusal: those jobs close as `skipped` with no content, never as a pass. ([#198](https://github.com/addisdev/fleet-runner/pull/198))
+- **`fleet results --json --payload` prints the whole row each runner posted.** Fields a workload reports outside `metrics` and `test`, like `web_read`, could only be read over the API. ([#198](https://github.com/addisdev/fleet-runner/pull/198))
 - **A pull request can owe the lab a try.** Write `Device: owed — <what to try>` in it, and `collector/scripts/owed-lines.ts` has the explorer try it on a real phone at night, once a build has the change, and keeps one comment on the pull request with the answers. An answer counts only when the judge agrees and the final picture shows it; anything else is "could not be tried" and stays owed. Explore jobs now upload each mission's final picture, and take `confirm_checks`. ([docs](docs/explore/owed-lines.md))
 - **`build-check` tries a tester build on a real phone.** It installs the build over the one before it, or has Google Play install it the way a tester gets it, opens it, visits each main tab, and does it again at the largest text size. The result is a sentence a person can act on (`failed at Journal: it crashed`), with a picture of every screen. A phone that could not run it says it was skipped, never that the build passed. ([docs](docs/workloads/host.md#build-check))
 - **`build-check` tries iPhone builds too.** A simulator takes the build from the artifact store. A real iPhone gets it the way a tester does: the job opens TestFlight, presses Update in that app's own row, and waits for the build. The TestFlight half has not met a signed-in phone yet. ([docs](docs/workloads/host.md#on-an-iphone))
