@@ -120,7 +120,10 @@ const EXTRACT_MOBILE = `((limits) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     targets++;
-    if (r.width < limits.tap_target_px && r.height < limits.tap_target_px) tinyTargets++;
+    // A tap on a control's label is a tap on the control: a 13px radio button
+    // in a 34px label is fine, and its own box says nothing about it.
+    const tiny = (box) => box.width < limits.tap_target_px && box.height < limits.tap_target_px;
+    if ([r, ...[...(el.labels ?? [])].map((l) => l.getBoundingClientRect())].every(tiny)) tinyTargets++;
     if (targets >= 400) break;
   }
   return {
