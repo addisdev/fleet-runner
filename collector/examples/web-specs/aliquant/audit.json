@@ -1,4 +1,6 @@
 {
+  "_comment": "my.aliquant.app, one person's dashboard behind a sign-in, so not for search engines. The public site is ../sites/aliquant.app.",
+  "url": "https://my.aliquant.app/",
   "max_pages": 200,
   "external_links": "check",
   "allow_external": ["cloudflareinsights\\.com"],

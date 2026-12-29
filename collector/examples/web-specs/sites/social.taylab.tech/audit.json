@@ -1,0 +1,13 @@
+{
+  "_comment": "Only the blog is public. Everything else on this host is a dashboard behind a sign-in.",
+  "url": "https://social.taylab.tech/blog/",
+  "user_agent": "TaylabReach/1.0 (+https://taylab.tech)",
+  "delay_ms": 5000,
+  "ai_crawlers": true,
+  "indexable": true,
+  "max_pages": 300,
+  "exclude": ["^/(?!blog(/|$))"],
+  "external_links": "skip",
+  "allow_external": ["(^|\\.)reddit\\.com$", "(^|\\.)redd\\.it$"],
+  "mobile": true
+}

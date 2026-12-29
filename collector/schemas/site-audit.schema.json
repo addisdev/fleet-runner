@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "web-audit: one run's findings as rows",
+  "description": "The <job_id>-site-audit.json artifact of a web-audit job, made for loading into a table. Fields are added, never renamed or removed, while `schema` stays 1. A site with nothing wrong has no rows: the fields around them are what say it was crawled.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "site",
+    "date",
+    "started_at",
+    "job_id",
+    "start_url",
+    "rules_version",
+    "pages_crawled",
+    "rows"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "site": {
+      "type": "string",
+      "description": "The hostname, without a leading www."
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "The day the crawl started, in UTC."
+    },
+    "started_at": {
+      "type": "string",
+      "description": "The same moment in full, ISO 8601, UTC."
+    },
+    "job_id": {
+      "type": "string"
+    },
+    "start_url": {
+      "type": "string"
+    },
+    "rules_version": {
+      "type": "integer",
+      "description": "`version` in src/web/site-rules.json. A jump in findings with a new number here is a new rule, not a worse site."
+    },
+    "pages_crawled": {
+      "type": "integer"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "site",
+          "date",
+          "page",
+          "check",
+          "level",
+          "detail"
+        ],
+        "properties": {
+          "site": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The address the finding is about; null when it is about the whole site. One page can have several rows for one check."
+          },
+          "check": {
+            "type": "string",
+            "description": "A key of `checks` in src/web/site-rules.json."
+          },
+          "level": {
+            "enum": [
+              "must",
+              "should"
+            ],
+            "description": "must failed the run; should did not."
+          },
+          "detail": {
+            "type": "string",
+            "description": "For a person. The wording may change; do not parse it."
+          }
+        }
+      }
+    }
+  }
+}
