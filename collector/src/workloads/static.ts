@@ -36,6 +36,7 @@ export const BUNDLED: Record<string, Loader> = {
   "size-report": () => import("./size-report/index.js"),
   tvloop: () => import("./tvloop/index.js"),
   "upgrade-test": () => import("./upgrade-test/index.js"),
+  "web-read": () => import("./web-read/index.js"),
 };
 
 /** The names in this map, for the test that compares it with the disk walk. */

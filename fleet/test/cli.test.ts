@@ -120,6 +120,22 @@ test("results and flaky read back what ran", async () => {
   assert.ok(Array.isArray(json(f).items));
 });
 
+test("results --payload adds the row the runner posted, and only then", async () => {
+  const plain = await fleet(["results", "--device", "cli-phone", "--json"]);
+  assert.ok(!("payload" in json(plain).items[0]));
+  // The id after --payload is still the job, not the flag's value.
+  const id = json(plain).items[0].job_id;
+  const full = await fleet(["results", "--json", "--payload", id]);
+  assert.equal(full.code, 0, full.stderr);
+  const [row] = json(full).items;
+  assert.equal(row.job_id, id);
+  assert.equal(row.payload.job_id, id);
+  assert.equal(row.payload.kind, "result");
+  const table = await fleet(["results", "--payload"]);
+  assert.equal(table.code, 2);
+  assert.match(table.stderr, /--json/);
+});
+
 test("an unreachable collector exits 5 with a readable error", async () => {
   const r = await fleet(["devices", "--json"], { env: { FLEET_URL: "http://127.0.0.1:9" } });
   assert.equal(r.code, 5);

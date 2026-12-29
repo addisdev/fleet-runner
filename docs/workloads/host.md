@@ -743,6 +743,62 @@ This exists because Open Graph tags injected client-side unfurl as nothing on
 every platform, and **a browser-based check can never see that bug.** It needs
 the raw HTML, which is the opposite of what the rest of the web auditing does.
 
+## `web-read`
+
+Read a public page that builds itself with scripts, for a reader that follows
+robots.txt. A plain fetch of such a page returns an empty shell; this loads one
+URL in a headless browser, waits, and returns what a person would see as text,
+plus the built HTML.
+
+```json
+{ "schema": 1, "job_id": "read-1", "workload": "web-read", "executor": "host",
+  "targets": { "url": "https://example.com/" },
+  "params": { "user_agent": "ExampleReader/1.0 (+https://example.com/reader)" } }
+```
+
+| Param | |
+|---|---|
+| `user_agent` | required: the caller's own honest name, sent exactly as given |
+| `wait_ms` | how long the page gets to build itself after it loads; 3000, at most 15000 |
+| `max_bytes` | where the HTML, and the text, are cut; 2,000,000 |
+
+The answer is the `web_read` object on the `web:read` result row, which
+`fleetr results read-1 --device web:read --json --payload` prints under
+`items[0].payload`:
+
+| `outcome` | Job closes as | Means |
+|---|---|---|
+| `ok` | passed | the page was read. Check `status` too: a 404 page is also a page |
+| `refused` | **skipped** | the site said no: HTTP 401, 403, 429 or 503, or a human check |
+| `left-site` | **skipped** | the page's script went to another site, which was not opened |
+| `error` | failed | nothing readable; `reason` says why |
+
+Every outcome carries `status`, `final_url`, `redirects` and `ms`. Only `ok`
+carries content: `title`, `text` (up to 100,000 characters, with `text_cut`
+saying whether there is more), `bytes`, `truncated`, and `text_sha256` and
+`html_sha256` for the full text and the HTML in the artifact store. A skipped
+job read nothing, so never count it as a pass.
+
+**What it refuses.**
+
+- **It does not read robots.txt.** Whether the page may be read is decided by
+  the caller, before the job is queued.
+- **A human check is an answer, not an obstacle.** The job stops there and
+  returns no content. There is no stealth plugin and no borrowed browser name.
+- **It does nothing on the page.** No clicks, typing, sign-in, downloads or
+  permissions; a page that submits a form by itself ends the job. Each job
+  starts with an empty profile, thrown away afterwards.
+- **Public addresses only**, for the page, its redirects and everything its
+  scripts ask for. The browser runs behind a proxy inside the executor that
+  resolves each name and connects only to the public address it checked.
+- **At most five redirects**, which may lead to another host. A site here is one
+  host, with or without `www.`, because that is what a robots.txt covers.
+
+Needs an executor started with `FLEET_WEB=1`, like the other browser workloads.
+On a host that drives an installed Chrome (`FLEET_CHROMIUM_CHANNEL=chrome`), a
+site with no https ends as `error` with `ERR_BLOCKED_BY_CLIENT`: recent Chrome
+refuses such a page by itself, and the job leaves that protection on.
+
 ## `drain`
 
 Battery curve under a replayed GPX track.

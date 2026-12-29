@@ -80,6 +80,7 @@ so it never touches a real fleet's history.
 | `ui-test` | host | Maestro flows or an XCUITest bundle per device, JUnit parsed back into results |
 | `web-test` / `web-shots` | host | Playwright suites, and visual-regression captures diffed against an accepted baseline — including on real phone screens |
 | `web-audit` / `web-unfurl` | host | Crawl-and-audit with a real browser; and the raw HTML that link-preview bots actually see, which is a different answer |
+| `web-read` | host | A public page that builds itself with scripts, read as text, for a reader that follows robots.txt |
 | `thermal` | device | The same benchmark run back to back for a quarter hour, so the answer is a curve: does the cold number survive the device getting warm |
 | `cold-start` | host | Launch the installed build from cold, warm and hot; p50 and p95 per state, per device |
 | `drain` / `soak` | host | Battery curve under a replayed GPX track; and whether a runner is still alive hours later |
@@ -100,7 +101,7 @@ so it never touches a real fleet's history.
 | `model-convert` / `dataset-prep` | machine | A checkpoint into GGUF, Core ML or TFLite; an eval set that carries its licence and source |
 | `serve` / `shell` | machine | Host a model for the length of a lease; run a script whose hash the machine's owner pinned by hand |
 
-That is all <!-- count:workloads -->36 shipped workloads. `GET /api/v1/workloads` (or `fleetr
+That is all <!-- count:workloads -->37 shipped workloads. `GET /api/v1/workloads` (or `fleetr
 workloads`) lists them with their params and an example spec, plus anything a
 registered agent declares that the collector does not know.
 

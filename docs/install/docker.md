@@ -101,7 +101,7 @@ objection to QEMU does not apply here.
 - **A `HEALTHCHECK` that asks `/api/health`** rather than checking the process is
   alive. A collector whose port is bound but whose database will not open is
   exactly the failure that looks healthy from the outside.
-- **No Playwright**, and therefore none of the four web workloads. It is 400 MB
+- **No Playwright**, and therefore none of the four browser workloads. It is 400 MB
   of browser a brain has no use for; the import is dynamic so nothing fails to
   start without it, and `fleet doctor` says so in a sentence. An image that needs
   them should install them in a layer of its own.

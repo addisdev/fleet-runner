@@ -29,7 +29,7 @@ export const EXIT = { passed: 0, failed: 1, usage: 2, pending: 3, skipped: 4, er
 type Args = { positional: string[]; flags: Record<string, string | boolean>; lists: Record<string, string[]> };
 
 /** Flags that take no value, so `--json <id>` does not eat the id. */
-const BOOLEAN = new Set(["json", "all", "available", "fanout", "validate", "no-wait", "wait", "failures", "force", "exclusive", "no-validate", "help"]);
+const BOOLEAN = new Set(["json", "all", "available", "fanout", "validate", "no-wait", "wait", "failures", "force", "exclusive", "no-validate", "payload", "help"]);
 /** Flags that may repeat. */
 const REPEATED = new Set(["param", "target"]);
 
@@ -320,10 +320,12 @@ async function job(client: FleetClient, a: Args, wait: boolean) {
 }
 
 async function results(client: FleetClient, a: Args) {
+  if (a.flags.payload && !a.flags.json) throw new UsageError("--payload prints with --json only: a table has no room for it");
   const page = await client.listResults({
     device: str(a, "device"), workload: str(a, "workload"), job: str(a, "job") ?? a.positional[0],
     final: str(a, "job") || a.positional[0] ? undefined : true,
     ok: a.flags.failures ? false : undefined,
+    include: a.flags.payload ? "payload" : undefined,
     per_page: num(a, "limit", 20),
   });
   if (a.flags.json) return printJson(page), EXIT.passed;
@@ -609,6 +611,7 @@ export const WORK_USAGE = `
   fleet job ID | fleet wait ID [--timeout S]          A job's verdict, now or when it finishes.
   fleet cancel ID [--reason R] | fleet retry ID [--device ID] [--pool P]
   fleet results [--device ID] [--workload W] [--job ID] [--failures] [--limit N]
+                          --json --payload adds the whole row each runner posted.
   fleet flaky [--device ID] [--app NAME]               UI tests that pass and fail on the same build.
   fleet artifact SHA [--out FILE|-]                    Describe or download an artifact.
   fleet findings [--app A] [--state open|triaged|all] [--verdict V] [--check C] [--since 24h] [--limit N]

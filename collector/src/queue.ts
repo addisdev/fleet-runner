@@ -146,6 +146,9 @@ export const WORKLOADS = new Set([
   // Every screen of an app per version, from the app's own walk, kept on the
   // NAS and diffed between versions. See src/workloads/atlas/.
   "atlas",
+  // One public page that builds itself with scripts, returned as text. See
+  // src/workloads/web-read/.
+  "web-read",
 ]);
 
 /** Devices a `targets` clause selects. Shared by fan-out and by the composer's

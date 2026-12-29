@@ -182,6 +182,15 @@ shrinking the matrix.
 --8<-- "collector/examples/jobs/web-unfurl.json"
 ```
 
+### `web-read`
+
+```json title="examples/jobs/web-read.json"
+--8<-- "collector/examples/jobs/web-read.json"
+```
+
+`user_agent` is required and is sent exactly as written: use the name whose
+robots.txt rules you checked.
+
 ### `drain`
 
 ```json title="examples/jobs/drain.json"
