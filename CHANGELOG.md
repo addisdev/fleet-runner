@@ -24,6 +24,7 @@ a CI job fails when they disagree.
   the caller's own `user_agent` exactly as given, never clicks, types or signs
   in, opens public addresses only, and takes a human check as a refusal: those
   jobs close as `skipped` with no content, never as a pass.
+  ([#198](https://github.com/addisdev/fleet-runner/pull/198))
 
 ### Fixed
 
