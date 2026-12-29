@@ -1,0 +1,39 @@
+{
+  "name": "web-read",
+  "capability": "browsers",
+  "executor": "host",
+  "description": "Read a public page that builds itself with scripts, for a reader that follows robots.txt.",
+  "params": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["user_agent"],
+    "properties": {
+      "user_agent": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "pattern": "^[\\x21-\\x7e][\\x20-\\x7e]*$",
+        "description": "The caller's own honest name, sent exactly as given. Use the name whose robots.txt rules were checked."
+      },
+      "wait_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 15000,
+        "default": 3000,
+        "description": "How long to let the page build itself after it has loaded."
+      },
+      "max_bytes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000000,
+        "default": 2000000,
+        "description": "Where to cut the HTML, and the text. web_read.bytes is the HTML's size before the cut."
+      }
+    },
+    "description": "The page is `targets.url`: http or https, on a public address, with no sign-in in it. Checking robots.txt is the caller's job, before this one is queued."
+  },
+  "example": {
+    "targets": { "url": "https://example.com/" },
+    "params": { "user_agent": "ExampleReader/1.0 (+https://example.com/reader)", "wait_ms": 3000 }
+  }
+}

@@ -205,6 +205,11 @@ if (!(await run(process.execPath, [TSX, "scripts/check-counts.ts"]))) failed = t
 step("alert receiver: one banner per kind per hour");
 if (!(await run(process.execPath, [TSX, "scripts/check-alert-receiver.ts"]))) failed = true;
 
+// web-read's rules, against a site in the same process. The half that drives a
+// browser says SKIPPED where there is none, which includes CI.
+step("web-read: refusals, redirects and a script-built page");
+if (!(await run(process.execPath, [TSX, "scripts/check-web-read.ts"]))) failed = true;
+
 // The shelf picks each device's drawing from its model string; the real
 // fleet's strings are the fixtures, so a regex change cannot quietly redraw
 // a device that is actually on the shelf.

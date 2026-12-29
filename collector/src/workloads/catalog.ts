@@ -42,6 +42,7 @@ import uiTest from "../../examples/jobs/ui-test.json" with { type: "json" };
 import vantage from "../../examples/jobs/vantage.json" with { type: "json" };
 import visionEval from "../../examples/jobs/vision-eval.json" with { type: "json" };
 import webAudit from "../../examples/jobs/web-audit.json" with { type: "json" };
+import webRead from "../../examples/jobs/web-read.json" with { type: "json" };
 import webShots from "../../examples/jobs/web-shots.json" with { type: "json" };
 import webTest from "../../examples/jobs/web-test.json" with { type: "json" };
 import webUnfurl from "../../examples/jobs/web-unfurl.json" with { type: "json" };
@@ -54,6 +55,7 @@ import installManifest from "./install/manifest.json" with { type: "json" };
 import sizeReportManifest from "./size-report/manifest.json" with { type: "json" };
 import tvloopManifest from "./tvloop/manifest.json" with { type: "json" };
 import upgradeTestManifest from "./upgrade-test/manifest.json" with { type: "json" };
+import webReadManifest from "./web-read/manifest.json" with { type: "json" };
 
 /** Who physically does the work. A "machine" workload is claimed by an agent on a laptop or desktop. */
 export type RunsOn = "device" | "host" | "machine";
@@ -143,6 +145,7 @@ export const CATALOG: CatalogEntry[] = [
   e("web-shots", "host", ["host"], "Visual regression captures diffed against an accepted baseline.", "host.md", webShots),
   e("web-audit", "host", ["host"], "Crawl-and-audit with a real browser.", "host.md", webAudit),
   e("web-unfurl", "host", ["host"], "The raw HTML link preview bots actually see.", "host.md", webUnfurl),
+  fromManifest(webReadManifest as Manifest, "host.md", webRead),
   e("drain", "host", ["host"], "Battery curve under a replayed GPX track.", "host.md", drain),
   e("soak", "host", ["host"], "Whether a runner is still alive hours later.", "host.md", null),
   e("archive", "host", ["host"], "Store reviews and Search Console data, kept past the vendor's retention.", "host.md", archive),

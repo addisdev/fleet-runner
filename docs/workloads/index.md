@@ -39,6 +39,7 @@ them yet.
 | [`web-shots`](host.md#web-shots) | host | Visual regression captures diffed against an accepted baseline |
 | [`web-audit`](host.md#web-audit) | host | Crawl-and-audit with a real browser |
 | [`web-unfurl`](host.md#web-unfurl) | host | The raw HTML link-preview bots actually see, which is a different answer |
+| [`web-read`](host.md#web-read) | host | A public page that builds itself with scripts, read as text, for a reader that follows robots.txt |
 | [`drain`](host.md#drain) | host | Battery curve under a replayed GPX track |
 | [`soak`](host.md#soak) | host | Whether a runner is still alive hours later |
 | [`archive`](host.md#archive) | host | Store reviews and Search Console data, kept past the vendor's retention |

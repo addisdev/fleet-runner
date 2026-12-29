@@ -16,6 +16,15 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **`web-read`: read a public page that builds itself with scripts.** For a
+  reader that follows robots.txt and got an empty shell. One URL, one fresh
+  headless browser, and back come the visible text and the built HTML. It sends
+  the caller's own `user_agent` exactly as given, never clicks, types or signs
+  in, opens public addresses only, and takes a human check as a refusal: those
+  jobs close as `skipped` with no content, never as a pass.
+
 ### Fixed
 
 - **Google Play over an app right after its update is not the app leaving.** Seconds after an update Play's own page can come back over an app that had already opened, and the tester build check failed the build for it. The check now keeps that picture, opens the app again and presses the tab once more. The second time it is a failure.
