@@ -722,16 +722,79 @@ capture supports.
 
 Crawls `targets.url` with a real browser and audits every rendered page: titles,
 descriptions, canonicals and their site-wide duplicates, h1s, JSON-LD validity,
-redirect chains, broken internal links with who links them, bounded
-external-link checks, sitemap-versus-crawl diff, robots.txt sanity. Then
-re-renders each page under a phone profile for viewport meta, content overflow,
-tiny text and tap targets.
+Open Graph tags and their picture, image alt text, redirect chains, broken
+internal links with who links them, and bounded external-link checks. It reads
+the sitemaps robots.txt names, crawls their pages too, and compares them with
+what it found; reads robots.txt as a crawler would; and checks that every
+address in `llms.txt` answers. Then it re-renders each page under a phone profile
+for viewport meta, content overflow, tiny text and tap targets.
 
 A real browser rather than `fetch`, because these are single-page apps and
 `fetch` would bless a blank body.
 
-**Metrics:** `pages_crawled`, `issues_error`, `issues_warn`. Error-severity
-findings fail the run; warnings land in the report artifact.
+**The rules are one file**,
+[`collector/src/web/site-rules.json`](https://github.com/addisdev/fleet-runner/blob/develop/collector/src/web/site-rules.json):
+every limit (a title is 30 to 65 characters, a description 70 to 165), every
+check, and whether it is a `must`, which fails the run, or a `should`, which is
+recorded and does not. No site can loosen them for itself.
+
+**What a site can say** is in `web-specs/<site>/audit.json`, named by
+`suite.flows`. All of it is optional:
+
+| Field | |
+|---|---|
+| `url` | the site this spec is for; a job aimed at another is refused |
+| `indexable` | `false` for a site kept out of search on purpose: the checks marked `index_only` go quiet, and an open robots.txt becomes the surprise |
+| `user_agent` | the name every request gives; the browser's own when unset |
+| `delay_ms` | the least time between two requests the crawl starts; 0 |
+| `ai_crawlers` | `true` to require the rule in `site-rules.json`'s crawler lists: search and AI search in, AI training out |
+| `exclude` | regexes on the path; a match is never requested |
+| `max_pages` | 200. Stopping early is a finding |
+| `external_links` | `skip` to leave links to other sites alone. `max_external` (50) bounds them |
+| `allow_external` | regexes on a hostname; a match is never requested |
+| `mobile` | `false` to leave out the phone pass |
+
+A spec per public site is in `web-specs/sites/`, and `npm run seed:schedules`
+gives each a weekly crawl, switched off until somebody turns it on.
+
+```json
+{ "schema": 1, "job_id": "audit-1", "workload": "web-audit", "executor": "host",
+  "suite": { "kind": "playwright", "flows": "sites/example.com" },
+  "targets": { "url": "https://example.com/" } }
+```
+
+**Metrics:** `pages_crawled`, `issues_error`, `issues_warn`.
+
+**Artifacts:** `<job_id>-audit-report.json`, page by page for a person, and
+`<job_id>-site-audit.json`, the findings as rows for a table. The second one's
+shape is
+[`site-audit.schema.json`](https://github.com/addisdev/fleet-runner/blob/develop/collector/schemas/site-audit.schema.json)
+and does not change under a program that loads it:
+
+```json
+{
+  "schema": 1, "site": "example.com", "date": "2026-01-31",
+  "started_at": "2026-01-31T08:00:04.512Z", "job_id": "audit-1",
+  "start_url": "https://example.com/", "rules_version": 1, "pages_crawled": 42,
+  "rows": [
+    { "site": "example.com", "date": "2026-01-31", "page": "https://example.com/about",
+      "check": "title-length", "level": "should", "detail": "title is 71 characters; 30 to 65 is the rule" }
+  ]
+}
+```
+
+`date` is in UTC. `page` is `null` when the finding is about the whole site. One
+page can have several rows for one check, so those are not a key together. A
+site with nothing wrong has no rows: the fields around them say it was crawled.
+A run that broke before the end uploads neither file.
+
+**What it does not do.** It never signs in. It judges the rendered page, so a
+tag a script adds counts; [`web-unfurl`](#web-unfurl) reads what a preview bot
+sees. It does not measure speed. In `llms.txt` an address on another site is
+asked for only if that site's robots.txt allows it, and only a 404, a 410 or no
+answer at all counts against it; the report's `not_checked` lists the ones left
+alone. A page redirected to another page of the site is audited once, where it
+lands.
 
 ## `web-unfurl`
 

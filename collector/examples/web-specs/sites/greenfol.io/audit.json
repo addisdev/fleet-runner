@@ -1,0 +1,13 @@
+{
+  "_comment": "/u/ is members' own public profiles: their names do not belong in an audit's results.",
+  "url": "https://greenfol.io/",
+  "user_agent": "TaylabReach/1.0 (+https://taylab.tech)",
+  "delay_ms": 5000,
+  "ai_crawlers": true,
+  "indexable": true,
+  "max_pages": 300,
+  "exclude": ["^/u/"],
+  "external_links": "skip",
+  "allow_external": ["(^|\\.)reddit\\.com$", "(^|\\.)redd\\.it$"],
+  "mobile": true
+}

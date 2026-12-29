@@ -224,6 +224,11 @@ if (!(await run(process.execPath, [TSX, "scripts/check-explore.ts"]))) failed = 
 step("explore: a nightly Android build that could reach a backend is refused");
 if (!(await run(process.execPath, [TSX, "scripts/check-night-android.ts"]))) failed = true;
 
+// One planted fault of each kind, on sites in the same process. The half that
+// drives a browser says SKIPPED where there is none, which includes CI.
+step("web-audit: every planted fault is found, and nothing else");
+if (!(await run(process.execPath, [TSX, "scripts/check-site-audit.ts"]))) failed = true;
+
 // openapi.json and the generated client are committed, so a route change that
 // was not regenerated shows up here instead of in a caller's 400.
 step("openapi.json and the client match the route table");
