@@ -18,6 +18,11 @@ a CI job fails when they disagree.
 
 ## [0.9.10] — 2026-12-29
 
+### Security
+
+- **collector**: the peer proxy builds the address it asks for from its own allow list, with every other part encoded. ([#202](https://github.com/addisdev/fleet-runner/pull/202))
+- **executor**: the `3g` and `lossy` network profiles hand their rules to `pfctl` directly and accept only a plain host name or IPv4 address in `network_to` and `targets.url`. ([#202](https://github.com/addisdev/fleet-runner/pull/202))
+
 ### Added
 
 - **`web-read`: read a public page that builds itself with scripts.** For a reader that follows robots.txt and got an empty shell. One URL, one fresh headless browser, and back come the visible text and the built HTML. It sends the caller's own `user_agent` exactly as given, never clicks, types or signs in, opens public addresses only, and takes a human check as a refusal: those jobs close as `skipped` with no content, never as a pass. ([#198](https://github.com/addisdev/fleet-runner/pull/198))
