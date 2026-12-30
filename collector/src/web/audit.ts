@@ -126,9 +126,27 @@ const EXTRACT_MOBILE = `((limits) => {
     if ([r, ...[...(el.labels ?? [])].map((l) => l.getBoundingClientRect())].every(tiny)) tinyTargets++;
     if (targets >= 400) break;
   }
+  // A page that clips its own width (overflow-x hidden or clip on html, or on
+  // body when html leaves it alone) does not scroll sideways, though
+  // scrollWidth still counts what is clipped. Artwork that runs off the edge
+  // is fine there; words or controls that do are cut off, which is worse.
+  const cuts = (el) => ["hidden", "clip"].includes(getComputedStyle(el).overflowX);
+  const clipped = cuts(doc) || (getComputedStyle(doc).overflowX === "visible" && !!document.body && cuts(document.body));
+  // Inside a box with its own scrolling or clipping, the edge is that box's.
+  const ownBox = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)
+      if (getComputedStyle(p).overflowX !== "visible") return true;
+    return false;
+  };
+  const cutOff = () => [...document.querySelectorAll("h1, h2, h3, p, li, td, label, a[href], button, input, select")].some((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left < vw && r.right > vw + 1 && !el.closest("[aria-hidden='true']") && !ownBox(el);
+  });
+  const wide = doc.scrollWidth > vw + 1;
   return {
     hasViewportMeta: !!document.querySelector('meta[name="viewport"]'),
-    contentWiderThanViewport: doc.scrollWidth > vw + 1,
+    contentWiderThanViewport: wide && (!clipped || cutOff()),
+    clipped,
     scrollWidth: doc.scrollWidth,
     viewportWidth: vw,
     smallTextPct: textNodes ? Math.round((smallText / textNodes) * 100) : 0,
@@ -519,7 +537,7 @@ export async function auditSite(
           await mPage.goto(rec.url, { waitUntil: "load", timeout: pageTimeoutMs });
           const m = await mPage.evaluate(EXTRACT_MOBILE) as {
             hasViewportMeta: boolean; contentWiderThanViewport: boolean;
-            scrollWidth: number; viewportWidth: number; smallTextPct: number; tinyTargets: number;
+            scrollWidth: number; clipped: boolean; viewportWidth: number; smallTextPct: number; tinyTargets: number;
           };
           // The flagship: without the meta, mobile browsers render at the
           // 980px fallback width — the web-shots stub demonstrated exactly
@@ -528,7 +546,7 @@ export async function auditSite(
           // Without the meta this is implied by the viewport error above;
           // flagging both would state one defect twice.
           else if (m.contentWiderThanViewport) {
-            note("mobile-overflow", `content is ${m.scrollWidth}px wide on a ${m.viewportWidth}px-wide device (horizontal scrolling)`);
+            note("mobile-overflow", `content is ${m.scrollWidth}px wide on a ${m.viewportWidth}px-wide device (${m.clipped ? "words or controls are cut off" : "horizontal scrolling"})`);
           }
           if (m.smallTextPct > LIMITS.small_text_pct) note("mobile-text", `${m.smallTextPct}% of sampled text is below ${LIMITS.small_text_px}px`);
           if (m.tinyTargets > 0) note("mobile-tap-targets", `${m.tinyTargets} tap target(s) smaller than ${LIMITS.tap_target_px}px in both dimensions`);

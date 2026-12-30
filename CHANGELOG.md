@@ -16,6 +16,10 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **collector**: the site crawl no longer reports sideways scrolling on a page that clips its own width when only artwork runs past the edge. Words or controls cut off that way are still an error, and the finding says so.
+
 ## [0.9.10] — 2026-12-29
 
 ### Security

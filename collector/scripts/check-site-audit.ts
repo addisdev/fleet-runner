@@ -223,6 +223,9 @@ if (!browser.ok) {
     "/noindex-header": { headers: { "x-robots-tag": "noindex, nofollow" } },
     "/no-viewport": { viewport: "" },
     "/wide": { body: '<div style="width:1200px">Words.</div>' },
+    // Artwork that runs off a page which clips its own width scrolls nothing: no finding. Words that do are cut off.
+    "/clipped-art": { head: "<style>body{overflow-x:clip}</style>", body: '<svg style="position:absolute;right:-80px" width="300" height="50" aria-hidden="true"></svg><div style="overflow-x:auto"><p style="width:1200px">A box that scrolls by itself.</p></div><p>Words.</p>' },
+    "/clipped-words": { head: "<style>body{overflow-x:hidden}</style>", body: '<p style="width:1200px">Words that run off the edge.</p>' },
     "/tiny-text": { h1: "<h1>Heading</h1>", body: `${'<p style="font-size:8px">small words</p>'.repeat(5)}` },
     "/tiny-target": { body: '<button style="width:10px;height:10px;padding:0"></button><p>Words.</p>' },
     "/tiny-label": { body: '<label style="display:block;width:20px;height:20px;overflow:hidden"><input type="radio" style="width:13px;height:13px;margin:0"></label><p>Words.</p>' },
@@ -248,7 +251,7 @@ if (!browser.ok) {
     "open-graph /no-open-graph", "open-graph-image /dead-card", "open-graph-image /card-is-a-page", "image-alt /no-alt",
     "headings /empty", "render /empty", "duplicate-title -", "duplicate-description -",
     "sitemap-noindex /noindex-meta", "sitemap-noindex /noindex-header",
-    "mobile-viewport /no-viewport", "mobile-overflow /wide", "mobile-text /tiny-text", "mobile-tap-targets /tiny-target", "mobile-tap-targets /tiny-label",
+    "mobile-viewport /no-viewport", "mobile-overflow /wide", "mobile-overflow /clipped-words", "mobile-text /tiny-text", "mobile-tap-targets /tiny-target", "mobile-tap-targets /tiny-label",
     "load /drops", "mobile-load /drops-on-a-phone", "redirects /hop",
     "status /dead", "broken-link /dead", "status /dead-in-sitemap", "sitemap-entry /dead-in-sitemap", "sitemap-entry https://elsewhere.example/page",
     "sitemap /missing.xml", "sitemap-lastmod /undated.xml", "sitemap-coverage -",
