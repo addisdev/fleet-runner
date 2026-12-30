@@ -62,8 +62,22 @@ const unescapeXml = (s: string) => s
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
   .replace(/&amp;/g, "&").trim();
 
+/** The text without its `<!-- -->` comments. One that is never closed hides the rest, as it does in a browser. */
+function withoutComments(text: string): string {
+  let kept = "";
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf("<!--", at);
+    if (open < 0) return kept + text.slice(at);
+    kept += text.slice(at, open);
+    const close = text.indexOf("-->", open + 4);
+    if (close < 0) return kept;
+    at = close + 3;
+  }
+}
+
 export function parseSitemap(xml: string): Sitemap {
-  const body = xml.replace(/<!--[\s\S]*?-->/g, "");
+  const body = withoutComments(xml);
   const tag = (block: string, name: string) => {
     const m = new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`).exec(block);
     return m ? unescapeXml(m[1]) : null;
@@ -78,7 +92,7 @@ export function parseSitemap(xml: string): Sitemap {
 
 /** Every address in an llms.txt: Markdown links, relative ones too, and bare addresses. */
 export function llmsAddresses(text: string, base: string): string[] {
-  const visible = text.replace(/<!--[\s\S]*?-->/g, "");
+  const visible = withoutComments(text);
   const linked = [...visible.matchAll(/\]\(\s*<?([^)\s>]+)>?[^)]*\)/g)].map((m) => m[1]);
   const bare = [...visible.replace(/\]\([^)]*\)/g, "]").matchAll(/https?:\/\/[^\s<>()[\]"'`]+/g)]
     .map((m) => m[0].replace(/[.,;:!?]+$/, ""));

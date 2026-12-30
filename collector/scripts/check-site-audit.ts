@@ -77,6 +77,11 @@ Disallow: /
   check("sitemap: an index", parseSitemap("<sitemapindex><sitemap><loc>https://x.example/a.xml</loc></sitemap></sitemapindex>").children[0] === "https://x.example/a.xml");
   const found = llmsAddresses("- [A](/a): one\n- [B](https://b.example/x#part \"t\")\nSee https://c.example/y. <!-- [no](/no) --> [mail](mailto:a@example.com)", "https://x.example/llms.txt");
   check("llms.txt: linked, relative and bare addresses", JSON.stringify(found) === JSON.stringify(["https://x.example/a", "https://b.example/x", "https://c.example/y"]), JSON.stringify(found));
+  const hidden = llmsAddresses("[A](/a) <!-- [no](/no) --> [B](/b) <!-- <!-- [no](/no2) --> [C](/c) <!-- [no](/no3)", "https://x.example/llms.txt");
+  check("llms.txt: a comment hides its addresses, and one never closed hides the rest", JSON.stringify(hidden) === JSON.stringify(["https://x.example/a", "https://x.example/b", "https://x.example/c"]), JSON.stringify(hidden));
+  const url = (n: string) => `<url><loc>https://x.example/${n}</loc></url>`;
+  const shown = parseSitemap(`<urlset><!-- ${url("no")} -->${url("a")}<!--x-->${url("b")}<!-- ${url("no2")}</urlset>`).entries.map((e) => e.loc);
+  check("sitemap: the same for its comments", JSON.stringify(shown) === JSON.stringify(["https://x.example/a", "https://x.example/b"]), JSON.stringify(shown));
   check("noindex: for everybody, for one crawler, and not at all",
     saysNoindex("noindex, nofollow") && saysNoindex("none") && saysNoindex("googlebot: nofollow, noindex") && !saysNoindex("otherbot: noindex, nofollow") && !saysNoindex("index, follow") && !saysNoindex(null)
     && saysNoindex("max-snippet: 5, noindex"));
