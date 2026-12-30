@@ -18,7 +18,7 @@ a CI job fails when they disagree.
 
 ### Security
 
-- **collector**: the peer proxy checks its allow list against the resolved address. ([#202](https://github.com/addisdev/fleet-runner/pull/202))
+- **collector**: the peer proxy builds the address it asks for from its own allow list, with every other part encoded. ([#202](https://github.com/addisdev/fleet-runner/pull/202))
 - **executor**: the `3g` and `lossy` network profiles hand their rules to `pfctl` directly and accept only a plain host name or IPv4 address in `network_to` and `targets.url`. ([#202](https://github.com/addisdev/fleet-runner/pull/202))
 
 ### Fixed

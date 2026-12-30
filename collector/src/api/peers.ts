@@ -68,22 +68,20 @@ const PROXYABLE = [
 ];
 
 /**
- * The address on a peer that `/api/<rest>` means, or null when it is not on the list.
+ * The path under a peer's `/api/` that `rest` (already decoded by the router) means, or null when it is not on the list.
  *
- * Judged on the address `fetch` would really ask for, not on the text of `rest`: the URL parser resolves `..`, `%2e%2e`
- * and `\`, so `overview/../../x` starts with an allowed word and ends somewhere else.
+ * Built again rather than checked: the first word is this file's own, and every part after it is encoded, so nothing in
+ * `rest` can climb out of the list, start a query or name another host. No page has `.` or `..` in its path.
  */
-export function peerTarget(base: string, rest: string, query = ""): URL | null {
-  let api: URL;
-  let url: URL;
+export function peerPath(rest: string): string | null {
+  const [head, ...parts] = rest.split("/");
+  const area = PROXYABLE.find((word) => word === head);
+  if (!area || parts.some((part) => part === "." || part === "..")) return null;
   try {
-    api = new URL(`${base}/api/`);
-    url = new URL(`${base}/api/${rest}${query}`);
+    return [area, ...parts.map((part) => encodeURIComponent(part))].join("/");
   } catch {
-    return null;
+    return null; // half a character: encodeURIComponent throws
   }
-  if (url.origin !== api.origin || !url.pathname.startsWith(api.pathname)) return null;
-  return PROXYABLE.includes(url.pathname.slice(api.pathname.length).split("/")[0]) ? url : null;
 }
 
 export type PeerStatus = {
@@ -177,7 +175,8 @@ export function registerPeers(app: FastifyInstance) {
   app.get("/api/peers/:id/*", async (req, reply) => {
     const { id } = req.params as { id: string };
     const rest = (req.params as { "*": string })["*"];
-    if (!peerTarget("http://peer", rest)) {
+    const path = peerPath(rest);
+    if (!path) {
       return reply.code(403).send({ error: `not proxyable: /api/${rest}` });
     }
 
@@ -188,11 +187,11 @@ export function registerPeers(app: FastifyInstance) {
     if (!peer) return reply.code(404).send({ error: `no configured peer with id ${id}` });
     if (!peer.reachable) return reply.code(502).send({ error: `peer ${peer.url} is unreachable: ${peer.error}` });
 
-    const query = req.raw.url?.includes("?") ? req.raw.url.slice(req.raw.url.indexOf("?")) : "";
-    const target = peerTarget(peer.url, rest, query);
-    if (!target) return reply.code(403).send({ error: `not proxyable: /api/${rest}` });
+    const asked = req.raw.url ?? "";
+    const query = asked.includes("?") ? asked.slice(asked.indexOf("?") + 1) : "";
+    const target = `${peer.url}/api/${path}`;
     try {
-      const res = await fetch(target, {
+      const res = await fetch(query ? `${target}?${query}` : target, {
         signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
         headers: peerHeaders(peer.url),
       });

@@ -1,17 +1,21 @@
-/** Which addresses on a peer the read proxy may ask for, judged after the URL parser has had its say. */
-import { peerTarget } from "./peers.js";
+/** Which paths on a peer the read proxy may ask for. */
+import { peerPath } from "./peers.js";
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
 
 export function runPeerProxyChecks(check: Check) {
-  const at = (rest: string, query = "", base = "http://brain:8788") => peerTarget(base, rest, query)?.href ?? null;
-  check("a peer's summary is proxied with its query", at("overview", "?a=1") === "http://brain:8788/api/overview?a=1", String(at("overview", "?a=1")));
-  check("a page under an allowed word is proxied", at("jobs/j-1/results") === "http://brain:8788/api/jobs/j-1/results");
-  check("a peer below a path keeps it", at("jobs", "", "http://brain/lab") === "http://brain/lab/api/jobs");
-  check("a word that is not on the list is refused", at("artifacts/abc") === null && at("overviews") === null && at("") === null);
-  for (const rest of [
-    "overview/../artifacts/abc", "overview/../../dash", "overview/%2e%2e/%2e%2e/dash", "overview/.%2E/../dash", "overview\\..\\..\\dash",
-    "overview/.\t./../dash", "../dash", "jobs/../../../elsewhere",
-  ]) check(`a path that climbs out is refused: ${JSON.stringify(rest)}`, at(rest) === null && at(rest, "", "http://brain/lab") === null, String(at(rest)));
-  check("a path that climbs and comes back to the list is judged by where it ends", at("artifacts/../jobs") === "http://brain:8788/api/jobs");
+  const is = (name: string, rest: string, want: string | null) => check(name, peerPath(rest) === want, String(peerPath(rest)));
+  is("a peer's summary is proxied", "overview", "overview");
+  is("a page under an allowed word is proxied", "jobs/j-1/results", "jobs/j-1/results");
+  for (const rest of ["", "artifacts/abc", "overviews", "/overview", "artifacts/../jobs", "../dash", "overview\\..\\..\\dash"]) is(`not on the list, refused: ${JSON.stringify(rest)}`, rest, null);
+  for (const rest of ["overview/../artifacts/abc", "overview/../../dash", "jobs/../../../elsewhere", "jobs/./x", "jobs/.."]) is(`a path that climbs is refused: ${JSON.stringify(rest)}`, rest, null);
+  is("a query mark in an id stays in the id", "jobs/a?b#c", "jobs/a%3Fb%23c");
+  is("half a character is refused, not thrown", "jobs/\ud800", null);
+
+  // What is let through still ends under its own word once the URL parser has had its say.
+  for (const rest of ["jobs/x\\..\\..\\dash", "overview/%2e%2e/%2e%2e/dash", "overview/.\t./.\t./dash", "jobs/@elsewhere", "jobs//elsewhere/x"]) {
+    const url = new URL(`http://brain/lab/api/${peerPath(rest)}`);
+    const word = rest.split("/")[0];
+    check(`stays under its word on the same peer: ${JSON.stringify(rest)}`, url.host === "brain" && url.pathname.startsWith(`/lab/api/${word}/`) && !url.search, url.href);
+  }
 }
