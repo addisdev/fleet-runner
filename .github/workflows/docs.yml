@@ -75,6 +75,7 @@ jobs:
             --exclude-path site/history/plan.html
             --exclude '^https://github\.com/addisdev/fleet-runner/(edit|tree|blob)/'
             --exclude '^https://addisdev\.github\.io/'
+            --exclude '^https://fleet\.taylab\.tech/'
             --exclude '^https?://(127\.0\.0\.1|localhost|\[::1\])(:|/|$)'
             --exclude '^https?://[^/]*\.local(:|/|$)'
             --exclude '^https://github\.com/addisdev/fleet-runner/(compare|releases/tag)/'
