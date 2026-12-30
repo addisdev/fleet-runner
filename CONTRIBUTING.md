@@ -128,8 +128,8 @@ which from the dashboard looks exactly like a broken workload.
 
 You do not need a collector release. The collector accepts any workload a
 registered agent declares in its capabilities. See [Add a
-workload](https://addisdev.github.io/fleet-runner/integration/add-a-workload/)
-and [Writing a runner](https://addisdev.github.io/fleet-runner/writing-a-runner/).
+workload](https://fleet.taylab.tech/integration/add-a-workload/)
+and [Writing a runner](https://fleet.taylab.tech/writing-a-runner/).
 
 ## The one thing to get right
 

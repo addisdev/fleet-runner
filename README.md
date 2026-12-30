@@ -1,7 +1,7 @@
 # Fleet Runner
 
 [![CI](https://github.com/addisdev/fleet-runner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/addisdev/fleet-runner/actions/workflows/ci.yml)
-[![Docs](https://github.com/addisdev/fleet-runner/actions/workflows/docs.yml/badge.svg?branch=main)](https://addisdev.github.io/fleet-runner/)
+[![Docs](https://github.com/addisdev/fleet-runner/actions/workflows/docs.yml/badge.svg?branch=main)](https://fleet.taylab.tech/)
 [![Release](https://img.shields.io/github/v/release/addisdev/fleet-runner?style=flat&color=555555)](https://github.com/addisdev/fleet-runner/releases)
 [![License](https://img.shields.io/github/license/addisdev/fleet-runner?style=flat&color=555555)](LICENSE)
 
@@ -70,7 +70,7 @@ curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.
 > macOS only**, on Apple silicon and on a 2016 Intel Mac that runs this lab's
 > brain -- CI runs the suites on Windows and Linux, and starts the container and
 > the systemd unit, which is not the same as somebody having run a fleet on one.
-> **[docs/install/](https://addisdev.github.io/fleet-runner/install/)** is honest
+> **[docs/install/](https://fleet.taylab.tech/install/)** is honest
 > per platform.
 
 ## Drive it from a script or an AI agent
@@ -81,7 +81,7 @@ fleetr run benchmark --pool phones && deploy
 
 Devices, workloads, jobs, results, artifacts, schedules and alerts are one
 versioned control API,
-[`/api/v1`](https://addisdev.github.io/fleet-runner/api/#control-api-apiv1),
+[`/api/v1`](https://fleet.taylab.tech/api/#control-api-apiv1),
 with an OpenAPI document and a generated client. Three wrappers sit on that
 client and nothing else:
 
@@ -100,16 +100,16 @@ audit log; a fleet on a LAN or tailnet works as before without it.
 
 ## Documentation
 
-**[addisdev.github.io/fleet-runner](https://addisdev.github.io/fleet-runner/)**
+**[fleet.taylab.tech](https://fleet.taylab.tech/)**
 
 | | |
 |---|---|
-| **[Install](https://addisdev.github.io/fleet-runner/install/)** | Getting `fleet` onto macOS, Windows, Linux or Docker, and getting a phone, a television, a Roku or a browser to join it. |
-| **[Get started](https://addisdev.github.io/fleet-runner/getting-started/)** | `fleet up`, a real job, and a result on the dashboard. Needs Node 22.13 and nothing else -- no Xcode, no NDK, no phone. |
-| **[Exploratory QA](https://addisdev.github.io/fleet-runner/explore/)** | A vision model explores tonight's build on phones, simulators and TVs, and files only the bugs that reproduce on a clean install. |
-| **[Wire in your own app](https://addisdev.github.io/fleet-runner/integration/)** | Publish builds on merge, run a nightly on your own devices, and block a pull request on the verdict. |
-| **[AI agents and automation](https://addisdev.github.io/fleet-runner/agents/)** | The CLI, the skill, MCP over stdio, and the remote MCP gateway with company sign-in. |
-| **[The protocol](https://addisdev.github.io/fleet-runner/protocol/)** | Register, long-poll, claim, beacon, report. Enough to write a runner in a language none of these are in. |
+| **[Install](https://fleet.taylab.tech/install/)** | Getting `fleet` onto macOS, Windows, Linux or Docker, and getting a phone, a television, a Roku or a browser to join it. |
+| **[Get started](https://fleet.taylab.tech/getting-started/)** | `fleet up`, a real job, and a result on the dashboard. Needs Node 22.13 and nothing else -- no Xcode, no NDK, no phone. |
+| **[Exploratory QA](https://fleet.taylab.tech/explore/)** | A vision model explores tonight's build on phones, simulators and TVs, and files only the bugs that reproduce on a clean install. |
+| **[Wire in your own app](https://fleet.taylab.tech/integration/)** | Publish builds on merge, run a nightly on your own devices, and block a pull request on the verdict. |
+| **[AI agents and automation](https://fleet.taylab.tech/agents/)** | The CLI, the skill, MCP over stdio, and the remote MCP gateway with company sign-in. |
+| **[The protocol](https://fleet.taylab.tech/protocol/)** | Register, long-poll, claim, beacon, report. Enough to write a runner in a language none of these are in. |
 
 ## How it fits together
 
@@ -145,7 +145,7 @@ something a runner can do without the collector shipping a release.
 <!-- count:workloads -->Thirty-seven workloads, and the column a workload sits in is the answer to
 "who can physically do this". A benchmark runs inside the app on the phone. An
 install needs a cable and a Mac. A build needs a checkout and a toolchain.
-Each has [its own page](https://addisdev.github.io/fleet-runner/workloads/),
+Each has [its own page](https://fleet.taylab.tech/workloads/),
 saying what it measures and what it refuses to guess.
 
 ## What is in here
@@ -160,7 +160,7 @@ change to it touches three of them at once.
 
 | | What it is |
 |---|---|
-| **[collector/](collector)** | Device registry, job queue with leases, artifact store, results database, scheduler, alert engine, and the dashboard above. Node + Fastify + SQLite, no broker, no cloud. It also holds the host executor, which drives phones from outside over adb, simctl and devicectl, and the [exploratory QA](https://addisdev.github.io/fleet-runner/explore/) workload a vision model drives. |
+| **[collector/](collector)** | Device registry, job queue with leases, artifact store, results database, scheduler, alert engine, and the dashboard above. Node + Fastify + SQLite, no broker, no cloud. It also holds the host executor, which drives phones from outside over adb, simctl and devicectl, and the [exploratory QA](https://fleet.taylab.tech/explore/) workload a vision model drives. |
 
 **The runners** -- five hand-written implementations of one protocol, in five
 languages, sharing not one line
@@ -270,7 +270,7 @@ model and dataset: **[the eval](collector/evals/greenfolio-plant-id.md)**.
 
 ## The original plan
 
-[The architecture and build plan](https://addisdev.github.io/fleet-runner/history/plan.html)
+[The architecture and build plan](https://fleet.taylab.tech/history/plan.html)
 written before any of this existed, kept as-is. Every phase in it was built.
 
 ## Contributing
@@ -285,7 +285,7 @@ the handful of things this project learned the hard way. Behaviour is covered by
 the [Contributor Covenant](CODE_OF_CONDUCT.md).
 
 **By default there is no authentication** — the collector is built for a home
-LAN or a tailnet, and [scoped tokens](https://addisdev.github.io/fleet-runner/deploy/auth/)
+LAN or a tailnet, and [scoped tokens](https://fleet.taylab.tech/deploy/auth/)
 are opt-in. [`SECURITY.md`](SECURITY.md) says what that does and does not
 cover before you report it.
 

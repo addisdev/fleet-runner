@@ -16,6 +16,10 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **The documentation has its own address, `fleet.taylab.tech`.** Links to the old `addisdev.github.io/fleet-runner` pages are sent on to the same page there.
+
 ### Fixed
 
 - **collector**: the site crawl no longer reports sideways scrolling on a page that clips its own width when only artwork runs past the edge. Words or controls cut off that way are still an error, and the finding says so.
