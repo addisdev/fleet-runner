@@ -33,7 +33,7 @@ format at all. Small models do better with `tree_hints: true`.
 
 ## An unlabelled control that is labelled
 
-Four causes, all found on the first bug-garden night and all fixed:
+Six causes, all fixed. The first four were found on the first bug-garden night:
 
 - **Compose puts labels on children.** A list row's text and an icon button's
   `contentDescription` live on child nodes of the clickable one. The
@@ -47,6 +47,36 @@ Four causes, all found on the first bug-garden night and all fixed:
 - **A deterministic check reproduces deterministically.** Replay does not catch
   a check that is simply wrong. Your verdicts do: a class under 30% is
   switched off.
+- **The screen was not the app's.** Android's Health Connect permission screen
+  has unlabelled switches, and they were filed as the app's. Only nodes from the
+  app's own package are judged now. Where a tree names no package (Apple), the
+  whole tree is skipped unless the app is in front.
+- **XCUITest lists the picture inside a card**, also when the app hides it from
+  VoiceOver, and every Image counts as tappable by its type. A picture with no
+  label is skipped when a labelled control holds it.
+
+## A screen is called "24%", or the keyboard is a bug
+
+Found on the GreenFolio nights to 2026-12-20, and fixed:
+
+- **iOS puts the scroll bar in the app's tree**, and its value is how far the
+  page is scrolled. Screens were named "0%", "24%", "94%". Scroll bars, the
+  status bar and bare readings no longer name a screen. A name already in the
+  map is replaced the next time the screen is seen; its id, which findings are
+  keyed by, does not change.
+- **iOS puts the keyboard there too**, which made one form two screens and
+  filed each of its bugs twice. The keyboard is left out of a screen's identity
+  and of the accessibility check.
+- **The judge called an open keyboard a broken layout**, also on screens with
+  no keyboard. It is now told whether one is open, and a layout report about the
+  keyboard is dropped.
+
+## The explorer keeps refusing a permission the app asks for
+
+Anything in front of the app that is not in `TRANSIENT_FOREGROUND` (`leash.ts`)
+counts as having left it, and the harness presses Back. On a permission screen
+Back is a refusal. Health Connect's was missing from the list. If an app asks
+through another system package, add it there.
 
 ## The wrong app is reported in front
 
@@ -130,13 +160,14 @@ starts with `fleet-`.
 
 - The first start of a runner on a simulator can take a minute; the actuator
   waits five.
-- The iOS 27 simulator runtime aborts XCUITest runners on this Mac; use a 26.x
-  simulator.
+- An iOS 27.0 simulator runtime aborted XCUITest runners. 27.2 with Xcode 27.2 does not.
 - If two processes build the driver at once into the same derived-data folder,
   one of them fails. Builds are deduplicated within one executor process, not
   across processes.
-- On a physical device the runner must be signed (`FLEET_APPLE_TEAM_ID`). That
-  path has never carried a request.
+- On a physical device the runner must be
+  [signed](../deploy/ios-executor.md#a-driver-for-a-real-iphone). A locked phone, a driver
+  whose signature has run out and one signed for other phones each end the job at once, in
+  those words.
 
 ## The Roku actuator says tvloop is missing
 
@@ -154,6 +185,6 @@ password in the Keychain (`fleet-roku-dev` / `rokudev`).
 
 It cannot come back as a new finding: repeats merge on the fingerprint and the
 verdict is never touched. If a near-identical one appears as new, its
-fingerprint differs: a different screen, check, or message after numbers and
-ids are stripped. Mark it **Duplicate** of the first; once ten verdicts in its
+fingerprint differs: a different screen, check, condition or control
+([what counts as the same](findings.md#one-finding-per-defect)). Mark it **Duplicate** of the first; once ten verdicts in its
 class are mostly misses, the class switches itself off.

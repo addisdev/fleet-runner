@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "job_id": "web-read-example",
+  "workload": "web-read",
+  "executor": "host",
+  "targets": { "url": "https://example.com/" },
+  "params": {
+    "user_agent": "ExampleReader/1.0 (+https://example.com/reader)",
+    "wait_ms": 3000
+  },
+  "lease": { "ttl_s": 300 }
+}

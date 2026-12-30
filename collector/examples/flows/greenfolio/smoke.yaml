@@ -1,10 +1,17 @@
-# GreenFolio launch: the app opens on its signed-out gate and renders it.
+# GreenFolio launch: the app opens signed out and renders the way in.
 #
 # `clearState` on purpose, unlike the old version of this flow. That one relied
 # on whatever session the emulator happened to be carrying, which made the
 # result depend on the device's history rather than on the build -- and it
 # asserted on a signed-IN screen that the shelf device never reaches. Starting
 # from a known-empty state is the only way this means the same thing twice.
+#
+# Two shapes of first screen, and both have to pass: a build since
+# greenfolio-android#454 opens a fresh install on a welcome, and an older
+# released build opens straight on the sign-in form. The welcome's Google and
+# Apple buttons are behind server flags, so neither is asserted.
+#
+# Maestro matches a text as a regex against the WHOLE string, ignoring case.
 #
 # appId comes from the job, not from here: the same flow has to cover .smoke
 # (what CI publishes), .debug (what a developer builds) and the release id.
@@ -22,13 +29,37 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "GreenFolio"
     timeout: 20000
+# Wait for a gate, whichever it is, before asking which: a condition checked
+# against a screen that has not drawn yet would skip the welcome.
+- extendedWaitUntil:
+    visible: "I already have an account|Email"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "I already have an account"
+    commands:
+      - assertVisible: "Start your collection"
+      - assertVisible: "Sign up with email"
+      - scrollUntilVisible:
+          element: 'By continuing you agree to our Terms of Use \(EULA\) and Privacy Policy\.'
+      - scrollUntilVisible:
+          element: "I already have an account"
+          direction: UP
+      - tapOn: "I already have an account"
 # The gate itself, not just the title: a blank screen under a correct title is
-# how a broken build passes a launch test.
-- assertVisible: "Sign in to your collection"
-- assertVisible: "Email"
-- assertVisible: "Password"
-- assertVisible: "Sign in"
-# The EULA checkbox is part of the gate, and its absence would mean the app
-# shipped a sign-in that skips the terms.
-- assertVisible: "I agree to the Terms of Use"
-- assertVisible: "Create an account"
+# how a broken build passes a launch test. Scrolling, because the provider
+# buttons push the form below the fold on a short phone.
+- scrollUntilVisible:
+    element: "Email"
+- scrollUntilVisible:
+    element: "Password"
+- scrollUntilVisible:
+    element: "Sign in"
+# The EULA checkbox belongs to the create-account form, and its absence would
+# mean the app shipped a sign-up that skips the terms. Builds up to 1.2.5 call
+# the way there "Sign Up".
+- scrollUntilVisible:
+    element: "Create an account|Don't have an account\\? Sign Up"
+- tapOn: "Create an account|Don't have an account\\? Sign Up"
+- scrollUntilVisible:
+    element: "I agree to the Terms of Use.*"

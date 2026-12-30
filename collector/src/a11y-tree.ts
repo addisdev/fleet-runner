@@ -62,6 +62,12 @@ export type A11yNode = {
   scrollable?: boolean;
   /** A switch or checkbox that is on. Lets "nothing changed" notice a toggle. */
   checked?: boolean;
+  /** Can be on or off, so `checked: false` means off rather than nothing. */
+  checkable?: boolean;
+  /** The chosen one of several, such as the open tab. */
+  selected?: boolean;
+  /** The Android package that drew it. Absent where the source does not say. */
+  pkg?: string;
 };
 
 /**
@@ -142,6 +148,9 @@ export function parseUiautomatorDump(xml: string): { nodes: A11yNode[]; problem:
       focused: a["focused"] === "true",
       scrollable: a["scrollable"] === "true",
       checked: a["checked"] === "true",
+      checkable: a["checkable"] === "true",
+      selected: a["selected"] === "true",
+      ...(a["package"] ? { pkg: a["package"] } : {}),
     });
     if (m[2] !== "/") depth += 1;
   }
@@ -326,11 +335,42 @@ export function parseXcuiDebugDescription(out: string): { nodes: A11yNode[]; pro
 function descendantAnnounces(nodes: A11yNode[], i: number): boolean {
   const d = nodes[i].depth;
   for (let j = i + 1; j < nodes.length && nodes[j].depth > d; j++) {
-    const c = nodes[j];
-    if ([c.label, c.text, c.value].some((s) => s.trim() !== "")) return true;
+    if (says(nodes[j])) return true;
   }
   return false;
 }
+
+const says = (n: A11yNode): boolean => [n.label, n.text, n.value].some((s) => s.trim() !== "");
+
+/**
+ * The tree without the silent pictures inside labelled controls.
+ *
+ * XCUITest does not say what is tappable, so every Image counts as a control by
+ * its type. The picture on a card is not one: the Button around it takes the
+ * press and VoiceOver reads the Button. XCUITest lists it all the same, also
+ * when the app hides it from VoiceOver, and Dozehound's channel cards were filed
+ * for it night after night (finding 172: Button "Meadow, on now." > Image "").
+ *
+ * Kept: a picture in a control with no label of its own, a picture on its own,
+ * and Android's pictures, where `clickable` says the picture itself takes a tap.
+ *
+ * Run it on the whole tree, before anything is cut off at the screen's edge: a
+ * card can hang over the edge while its picture does not.
+ */
+export function withoutDecorativeImages(nodes: A11yNode[]): A11yNode[] {
+  const above: A11yNode[] = [];
+  return nodes.filter((n) => {
+    while (above.length > 0 && above[above.length - 1].depth >= n.depth) above.pop();
+    const decorative = IOS_IMAGE.test(n.cls) && !says(n)
+      && above.some((p) => p.tappable && says(p) && !IOS_IMAGE.test(p.cls) && !IOS_TAB_BAR.test(p.cls));
+    above.push(n);
+    return !decorative;
+  });
+}
+
+const IOS_IMAGE = /^(XCUIElementType)?Image$/;
+/** Tappable by type, but it holds the controls; its label is not theirs. */
+const IOS_TAB_BAR = /^(XCUIElementType)?TabBar$/;
 
 /** How a node reads in a finding, when it has no label to name it by. */
 function nameOf(n: A11yNode): string {
@@ -347,7 +387,11 @@ export type A11yCheckOptions = {
   minTargetPt?: number;
   /** Cap per check, so one pathological screen cannot fill a report. */
   cap?: number;
+  /** Put the element on each finding about one. Off by default: findings are stored as they are in audit reports. */
+  withNode?: boolean;
 };
+
+export type A11yFinding = Finding & { node?: A11yNode };
 
 /**
  * Judge one tree.
@@ -366,13 +410,15 @@ export type A11yCheckOptions = {
  * would produce a number that means nothing on the device it came from.
  */
 export function a11yFindings(
-  nodes: A11yNode[],
+  tree: A11yNode[],
   geometry: A11yGeometry,
   opts: A11yCheckOptions,
-): Finding[] {
+): A11yFinding[] {
+  const nodes = withoutDecorativeImages(tree);
   const minPt = opts.minTargetPt ?? 44;
   const cap = opts.cap ?? 25;
-  const found: Finding[] = [];
+  const found: A11yFinding[] = [];
+  const about = (n: A11yNode) => (opts.withNode ? { node: n } : {});
 
   const toPoints = (px: number): number | null => {
     if (geometry.unit === "points") return px;
@@ -402,7 +448,7 @@ export function a11yFindings(
     // button in a Compose app as unlabelled (found by explore's first real
     // run on the bug garden: 4 false findings on one screen, each of which
     // "reproduced" because the check is deterministic).
-    const announced = [n.label, n.text, n.value].some((s) => s.trim() !== "") || descendantAnnounces(nodes, i);
+    const announced = says(n) || descendantAnnounces(nodes, i);
     if (!announced) {
       unlabelled++;
       const key = `unlabelled:${nameOf(n)}`;
@@ -415,6 +461,7 @@ export function a11yFindings(
           // Say what a screen reader gets, because "add a label" is only
           // actionable once you know the id it is missing from.
           detail: `${nameOf(n)} is tappable but announces nothing (no label, text or value)`,
+          ...about(n),
         });
       }
     }
@@ -436,6 +483,7 @@ export function a11yFindings(
               check: "a11y-target-size",
               page: opts.step,
               detail: `${n.label || n.text || nameOf(n)} is ${w.toFixed(0)}x${h.toFixed(0)}pt, under the ${minPt}pt minimum`,
+              ...about(n),
             });
           }
         }

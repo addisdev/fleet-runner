@@ -242,12 +242,12 @@ test("a saturated AdapterRAM says nothing rather than 4095 MB", () => {
 });
 
 test("the device id is stable, sanitized, and hostname-derived", () => {
-  assert.equal(defaultDeviceId("Taylors-MacBook-Pro.local"), "machine-taylors-macbook-pro");
+  assert.equal(defaultDeviceId("Build-Mac-Pro.local"), "machine-build-mac-pro");
   assert.equal(defaultDeviceId("build-box"), "machine-build-box");
   assert.equal(defaultDeviceId("weird host name!"), "machine-weird-host-name");
   assert.equal(defaultDeviceId(""), "machine-unknown");
   // Same input, same id: the registry key survives a restart.
-  assert.equal(defaultDeviceId("rl6p9g7wyt.local"), defaultDeviceId("rl6p9g7wyt.local"));
+  assert.equal(defaultDeviceId("0a1b2c3d4e.local"), defaultDeviceId("0a1b2c3d4e.local"));
 });
 
 // --- what this machine calls itself ----------------------------------------

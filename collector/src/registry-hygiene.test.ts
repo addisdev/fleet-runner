@@ -61,14 +61,14 @@ export function runRegistryHygieneChecks(check: Check) {
     check("roku: the IP-named id is the executor's", rokuIpId("192.168.50.20") === "roku-ip-192-168-50-20");
     add("roku-ip-192-168-50-20", { model: "roku", os: "roku", ip: "192.168.50.20", kind: "device" }, 3);
     add("roku-ip-192-168-50-22", { model: "roku", os: "roku", ip: "192.168.50.22", kind: "device" }, 3);
-    const serial = { platform: "roku", model: "Roku Express 4K+", os: "roku-15.3.4", serial: "X01600EMFRJ9", ip: "192.168.50.20" };
+    const serial = { platform: "roku", model: "Roku Express 4K+", os: "roku-15.3.4", serial: "X00000000001", ip: "192.168.50.20" };
     check("roku: an IP-named registration never displaces anything", retireRokuIpDuplicate("roku-ip-192-168-50-20", serial) === null);
     check("roku: a serial-named registration retires the duplicate at its address",
-      retireRokuIpDuplicate("roku-X01600EMFRJ9", serial) === "roku-ip-192-168-50-20" && !exists("roku-ip-192-168-50-20"));
+      retireRokuIpDuplicate("roku-X00000000001", serial) === "roku-ip-192-168-50-20" && !exists("roku-ip-192-168-50-20"));
     check("roku: and only that one", exists("roku-ip-192-168-50-22"));
-    check("roku: a device with no address retires nothing", retireRokuIpDuplicate("roku-X01600EMFRJ9", { model: "roku" }) === null);
+    check("roku: a device with no address retires nothing", retireRokuIpDuplicate("roku-X00000000001", { model: "roku" }) === null);
     check("roku: nor does a phone that happens to report an ip",
-      retireRokuIpDuplicate("988a1b3541354f565a", { ip: "192.168.50.22" }) === null && exists("roku-ip-192-168-50-22"));
+      retireRokuIpDuplicate("0123456789abcdef01", { ip: "192.168.50.22" }) === null && exists("roku-ip-192-168-50-22"));
 
     // --- an iPhone cabled to ultra, also seen over Wi-Fi by the laptop ---
     const seenAgo = (id: string, descriptor: Record<string, unknown>, secondsAgo: number) =>

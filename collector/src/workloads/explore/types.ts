@@ -129,6 +129,8 @@ export type CrashReport = {
   excerpt: string;
   /** Problems reading the log, said rather than reported as zero crashes. */
   problems: string[];
+  /** For an ANR: what else was going on, so a starved device is not read as the app's fault. Never part of its identity. */
+  around?: string;
 };
 
 /**
@@ -183,6 +185,12 @@ export type Mission = {
    * Plain language: "a plant named 'Fern' is in the plant list".
    */
   success?: string;
+  /**
+   * The mission is this one claim to settle, not ground to cover: the tester is
+   * told to stop where it can be seen and to answer WORKS:, FAILS: or NEEDS:,
+   * and `judgeClaim` reads the last screen against it.
+   */
+  claim?: string;
   /** Steps and minutes. A step is one model call, whatever it chained. */
   budget?: { steps?: number; minutes?: number };
   surfaces?: Surface[];
@@ -256,7 +264,14 @@ export type CheckName =
   | "crash" | "anr" | "frozen" | "blank" | "left_app" | "a11y"
   | "visual" | "goal"
   /** A control the tree calls tappable that changed nothing when tapped, twice. */
-  | "dead_control";
+  | "dead_control"
+  /**
+   * A filmed first run of an app stopped, or its path changed. Not raised by
+   * the explorer: the recorder outside this repository posts it, after two
+   * tries on tonight's build stopped at one step and the last good build still
+   * got through.
+   */
+  | "first_run";
 
 /**
  * Every CheckName, for validation on the collector side: `POST /findings`
@@ -267,19 +282,30 @@ export type CheckName =
  * under one of the old names would still be listed and shown.
  */
 export const CHECK_NAMES: readonly CheckName[] = [
-  "crash", "anr", "frozen", "blank", "left_app", "a11y", "visual", "goal", "dead_control",
+  "crash", "anr", "frozen", "blank", "left_app", "a11y", "visual", "goal", "dead_control", "first_run",
 ];
+
+/**
+ * Checks no verdict ever switches off, however low their precision. A crash and
+ * an ANR carry the platform's own log; a first run is a script that compared
+ * two builds, and there is nothing in a night of exploring to switch off.
+ */
+export const NEVER_SWITCHED_OFF: readonly string[] = ["crash", "anr", "first_run"];
 
 /**
  * A finding, as the executor posts it to the collector's `POST /findings`.
  *
- * `fingerprint` is what merges duplicates (T2): app, surface, screen, check and
- * the message with its numbers, ids and quoted strings stripped. The collector
- * upserts on it, so the second night that sees the same crash raises a count
- * instead of a second report.
+ * `fingerprint` is what merges duplicates (T2); identity.ts says what is in one.
+ * The collector upserts on it, so the second night that sees the same crash
+ * raises a count instead of a second report.
  */
 export type ExploreFinding = {
   fingerprint: string;
+  /**
+   * Fingerprints this same finding had under an earlier formula or another id of
+   * its screen. A finding stored under one of them is this one, verdict and all.
+   */
+  previous_fingerprints?: string[];
   app: string;
   build: string;
   platform: string;

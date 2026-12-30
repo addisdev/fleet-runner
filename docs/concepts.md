@@ -107,20 +107,20 @@ signed-in session. Pools and matches cannot prevent that, because they say what
 a job *wants*; a reservation says what the *device* accepts.
 
 ```sh
-fleet device reserve 988a1b3541354f565a growth-instagram --note "Instagram pilot, signed in"
-fleet device unreserve 988a1b3541354f565a
+fleet device reserve 0123456789abcdef01 growth-instagram --note "Instagram pilot, signed in"
+fleet device unreserve 0123456789abcdef01
 ```
 
 A reserved device is offered only to a job that does **both**:
 
 - carries the label: `"reservation": "growth-instagram"`, and
 - names the device: `targets.device_id`, or a `targets.match` that pins its id
-  (`"device_id == '988a1b3541354f565a'"`, optionally narrowed with `&&`).
+  (`"device_id == '0123456789abcdef01'"`, optionally narrowed with `&&`).
 
 ```json
 {
   "workload": "ui-test", "executor": "host", "reservation": "growth-instagram",
-  "targets": { "executor": "ultra-phone", "match": "device_id == '988a1b3541354f565a'", "exclusive": true },
+  "targets": { "executor": "ultra-phone", "match": "device_id == '0123456789abcdef01'", "exclusive": true },
   "lease": { "max_attempts": 1 }
 }
 ```

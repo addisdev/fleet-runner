@@ -74,7 +74,7 @@ failed, **2** usage or invalid spec, **3** still running, **4** skipped (nothing
 | `fleet run WORKLOAD [--device\|--pool\|--match] [--app NAME] [--param k=v] [--target k=v] [--fanout] [--spec FILE\|-] [--timeout S]` | Validate, queue, wait (default 1800 s), print the verdict. `--validate` checks only; `--no-wait` prints the id. The full flag list is in [AI agents and automation](../docs/agents.md#the-cli) |
 | `fleet job ID` / `fleet wait ID` | A verdict now, or when it finishes |
 | `fleet cancel ID` / `fleet retry ID` | |
-| `fleet results` / `fleet flaky` / `fleet artifact SHA [--out FILE\|DIR\|-]` | What ran, what flips, and the files it left. `--out` is a directory only if it already exists |
+| `fleet results` / `fleet flaky` / `fleet artifact SHA [--out FILE\|DIR\|-]` | What ran, what flips, and the files it left. `fleet results --json --payload` includes the whole row each runner posted. `--out` is a directory only if it already exists |
 | `fleet login` / `logout` / `whoami` | Save a token for a collector (`~/.fleet/credentials.json`, 0600) |
 | `fleet token create\|list\|revoke` | On the brain's host: the collector's tokens, for `FLEET_AUTH=tokens` |
 | `fleet skill show\|install` | The agent skill, into Cursor, Claude Code and Codex |

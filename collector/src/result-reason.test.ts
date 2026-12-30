@@ -3,7 +3,7 @@
  * code and last line, and a host row that would otherwise say only `ok: false`.
  *
  * The report below is the one `nightly-fleet-ui-smoke-202610150230` uploaded
- * on 2026-10-15 for the Galaxy S8+ (988a1b3541354f565a), byte for byte apart
+ * on 2026-10-15 for the Galaxy S8+ (0123456789abcdef01), byte for byte apart
  * from the path. The job posted `failed: 1` and no error while this sat in
  * the store.
  */
@@ -14,7 +14,7 @@ type Check = (name: string, cond: boolean, detail?: string) => void;
 
 const MAESTRO_REPORT = `<?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="988a1b3541354f565a" tests="1" failures="1" time="20.102" timestamp="2026-10-15T02:30:37">
+  <testsuite name="Test Suite" device="0123456789abcdef01" tests="1" failures="1" time="20.102" timestamp="2026-10-15T02:30:37">
     <testcase id="smoke" name="smoke" classname="smoke" file="flows/fleetrunner/smoke.yaml" time="20.079" timestamp="2026-10-15T02:30:37" status="ERROR">
       <failure>Assertion is false: &quot;Fleet Runner&quot; is visible</failure>
     </testcase>

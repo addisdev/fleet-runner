@@ -13,7 +13,7 @@ import { pinsDevice, reservationAllows, RESERVATION_LABEL } from "./reserved.js"
 
 type Check = (name: string, cond: boolean, detail?: string) => void;
 
-const PHONE = "988a1b3541354f565a";
+const PHONE = "0123456789abcdef01";
 const LABEL = "growth-instagram";
 const android = { model: "SM-G955U", os: "android-9", serial: PHONE };
 

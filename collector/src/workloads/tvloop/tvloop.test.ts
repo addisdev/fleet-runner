@@ -245,7 +245,7 @@ export async function runTvloopChecks(check: Check): Promise<void> {
 
 const firetv = (id = "emulator-5556"): Target => ({ id, platform: "android", kind: "simulator", driver: "adb" });
 const phone = (id = "R58M123"): Target => ({ id, platform: "android", kind: "device", driver: "adb" });
-const TV_PARAMS = { androidtv: { package: "com.taylab.dozehound.debug" } };
+const TV_PARAMS = { androidtv: { package: "com.taylab.sleepymeadow.debug" } };
 
 /** deps() with an adb that says which targets are TVs, and counts how often it was asked. */
 function tvDeps(dir: string, runStep: StepRunner, tvIds: string[]) {
@@ -263,12 +263,12 @@ function tvDeps(dir: string, runStep: StepRunner, tvIds: string[]) {
 async function runAndroidTvChecks(check: Check): Promise<void> {
   // --- pure pieces --------------------------------------------------------
   const tvToml = deviceToml(
-    { platform: "androidtv", serial: "emulator-5556", package: "com.taylab.dozehound.debug" },
+    { platform: "androidtv", serial: "emulator-5556", package: "com.taylab.sleepymeadow.debug" },
     { flows: "/t/tests/flows", goldens: "/t/tests/goldens" },
   );
   check("tvloop/tv: the generated config names one androidtv device by serial and package",
     tvToml.includes(`[device.${TV_ALIAS}]`) && tvToml.includes('platform = "androidtv"') &&
-      tvToml.includes('serial = "emulator-5556"') && tvToml.includes('package = "com.taylab.dozehound.debug"') &&
+      tvToml.includes('serial = "emulator-5556"') && tvToml.includes('package = "com.taylab.sleepymeadow.debug"') &&
       tvToml.includes('dir = "/t/tests/flows"'), tvToml);
   const rokuToml = deviceToml({ platform: "roku", host: "127.0.0.1", ports: { ecp: 61000, dev: 61001 } });
   check("tvloop/tv: a Roku config carries a password REFERENCE, never a value",

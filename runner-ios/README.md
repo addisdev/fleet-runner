@@ -132,10 +132,10 @@ curl -s localhost:8123/health
 For an Apple TV use the `FleetDriverTV` scheme, `tvOS Simulator` and
 `-only-testing:FleetDriverUITestsTV/FleetDriverUITests/testDrive`.
 
-Verified on iOS 26.5 and tvOS 26.5 simulators. Not on the iOS 27 simulator
-runtime, where XCUITest runners abort on this Mac, and **never on hardware**: a
-physical device needs the runner signed (`FLEET_APPLE_TEAM_ID`) and is reached
-over its CoreDevice tunnel address, and neither has carried a request yet.
+Verified on iOS 26.5, iOS 27.2 and tvOS 26.5 simulators. A physical device needs
+the runner signed, here or on another Mac
+([both ways](../docs/deploy/ios-executor.md#a-driver-for-a-real-iphone)). It has
+been started by hand on an iPhone; the collector's side has not driven one yet.
 
 ## License
 

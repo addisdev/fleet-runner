@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "job_id": "build-check-1",
+  "workload": "build-check",
+  "executor": "host",
+  "app": { "name": "your-app-android", "platform": "android", "build": "1.4.0-52", "sha256": "latest" },
+  "params": { "app_id": "com.example.yourapp", "large_text": true },
+  "targets": { "match": "os ~ 'android'", "exclusive": true }
+}

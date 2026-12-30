@@ -151,6 +151,117 @@ not resolve build names — the collector owns publish ordering, and a workload
 guessing which artifact "1.4.0" meant could pick a different one than the
 dashboard shows.
 
+## `build-check`
+
+Is this tester build fit to hand to a person? The first two minutes a person
+would spend with it on their own phone, spent by a phone on the shelf instead:
+does it install over the build before it, does it open, does each main tab open,
+and does all of that hold at the largest text size.
+
+```json
+{ "schema": 1, "job_id": "check-1", "workload": "build-check", "executor": "host",
+  "app": { "name": "app-android", "platform": "android", "build": "1.4.0-52", "sha256": "<the build>" },
+  "params": { "app_id": "com.example.app", "previous_sha256": "<the build before it>" },
+  "targets": { "device_id": "<a phone>", "exclusive": true } }
+```
+
+**From Google Play.** A build on a Play testing track is taken from Play, on the
+phone, the way a tester takes it: the app's page, Update, and a wait for the
+version to change. Name the build instead of an artifact:
+
+```json
+{ "schema": 1, "job_id": "check-2", "workload": "build-check", "executor": "host",
+  "params": { "app_id": "com.example.app", "app_name": "Example", "install_from": "play", "version_code": 52 },
+  "targets": { "device_id": "<a phone>", "exclusive": true } }
+```
+
+`app_name` is how the app's title starts there; Install and Update are pressed only
+under it, because a Play page also sells other apps. `store_wait_s` is how long to
+wait for the build before the job is skipped (15 minutes unless it says otherwise;
+`play_wait_s` is its older name).
+
+The phone's Google account has to be among the app's testers. For an app with
+Play's automatic protection this is the only way in: such an app refuses to open
+unless Play installed it, and a job that sideloads one is skipped and says so.
+
+There is no flow to write and no model to ask. The tabs are read from the bar
+along the bottom of the screen (or named with `params.tabs`), and every answer
+comes from the crash log, the app in front, the picture and the tree. The row's
+error is a sentence: `failed at Journal: it crashed (...)`.
+
+**The app stays installed.** The copy left on the phone is the build the next
+check updates from, with whatever account and records it holds. Sign it in once
+and every later check is made over real data. `previous_sha256` is only for a
+phone that does not have the app yet.
+
+**Read the notes with the pass.** `build_check.notes` says what a passing row
+does not cover: a clean install because there was nothing to update from, or an
+app that was signed out, where nothing could be seen to survive. A locked phone,
+an Android too old for the app and a full disk are `skipped`, never a pass.
+
+An app that refuses screenshots (`FLAG_SECURE`) is checked from the phone's own
+description of the screen instead, and the notes say there are no pictures.
+
+### On an iPhone
+
+The same check, the same row and the same sentences, driven through FleetDriver
+([how it works](../explore/surfaces.md#apple-devices-fleetdriver)). A simulator takes a build from the
+artifact store: the `.app`, zipped with `ditto -c -k --keepParent`.
+
+```json
+{ "schema": 1, "job_id": "check-3", "workload": "build-check", "executor": "host",
+  "app": { "name": "app-ios", "platform": "ios", "build": "1.4.0-52", "sha256": "<the zipped .app>" },
+  "params": { "app_id": "com.example.app" },
+  "targets": { "device_id": "<a simulator>", "exclusive": true } }
+```
+
+A build signed for the App Store cannot be put on a real iPhone from a Mac, so there
+it comes from TestFlight:
+
+```json
+{ "schema": 1, "job_id": "check-4", "workload": "build-check", "executor": "host",
+  "params": { "app_id": "com.example.app", "app_name": "Example", "install_from": "testflight",
+              "version": "1.4.0", "build": "52" },
+  "targets": { "device_id": "<an iPhone>", "exclusive": true } }
+```
+
+It opens TestFlight, finds the app's own row by `app_name`, presses Update or Install
+in that row and nowhere else, and waits until the phone reports that version and
+build. `app_name` is the whole name as TestFlight shows it; a subtitle after a colon or a
+dash can be left off. A later build than the one asked for is a skip, not a pass.
+
+**What it leaves to a person.** An invitation, TestFlight's terms, a sign-in and a
+password each end the job as `skipped`, with the reason. So does a screen it cannot
+read, with a picture of it.
+
+**A permission question** from the app under test ("Example" Would Like to Send You
+Notifications) is answered Don't Allow, and the row's notes say so. Any other question
+the phone asks is left alone and the job is skipped.
+
+**What is different from Android:**
+
+- The tabs come from the app's tab bar. An app that draws its own bar needs `params.tabs`.
+- On a simulator a crash is read from the log. On a real iPhone the log is not read, so
+  the row says `the app closed`.
+- The largest text is the phone's own setting on a simulator. Nothing on a Mac can change
+  it on a real iPhone, so the app is launched with
+  `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`, which
+  holds for that launch and leaves the phone as it was. If the text on the first screen did
+  not change size, the notes say so.
+
+**The phone** needs its passcode off (a locked phone is `skipped: the phone is locked`,
+in seconds), Auto-Lock on Never, Developer Mode and UI Automation on, and TestFlight
+signed in with an account among the app's testers. The Mac needs a FleetDriver signed for
+that phone; see [a driver for a real iPhone](../deploy/ios-executor.md#a-driver-for-a-real-iphone).
+
+!!! warning "Not proven yet"
+    Everything up to TestFlight has been run on an iOS 27.2 simulator, and the locked
+    answer on a real iPhone. No lab phone is signed in to TestFlight yet. The TestFlight
+    steps have been run only against a stand-in app, drawn from what TestFlight looks like,
+    so the first real run may well be a skip with a picture. Also unproven on a real phone: FleetDriver answering this
+    workload over the cable, starting with the screen dark, and how long TestFlight takes to
+    offer a new build.
+
 ## `size-report`
 
 The cheapest workload here. No device, no install, no toolchain: it fetches an
@@ -241,6 +352,57 @@ of `collector/scripts/atlas.ts`).
 
 One device per platform, on purpose: the atlas is a record of the app, not a
 device matrix (that is `locale-shots` and `a11y-audit`).
+
+### Once per build, on its own
+
+Nothing queues an atlas job by itself: the workload waits for somebody to ask
+for a version. `collector/scripts/atlas-night.ts` asks. A host's night queue
+runs it every night, and for each app in `collector/deploy/atlas/apps.json` it
+looks for a build it has not photographed yet. With none it ends in seconds.
+Several builds since last night are one capture, of the newest.
+
+| `trigger.kind` | The build | How the screens are taken |
+|---|---|---|
+| `tester-build` | The newest successful run of a release workflow that was started by hand (`repo`, `workflow`; read with `gh`) | `walk`: the app's own atlas recipe, from a checkout of that build's commit |
+| `night-build` | The simulator build `nightly-builds.sh` left in `dir` tonight | `launches`: the build started once per screen with a debug launch argument. Nothing is built, which is what makes a TV app cheap |
+
+```text
+~/atlas/captures/<YYYY-MM-DD>/<folder>/<screen>__<variant>.png
+~/atlas/captures/<YYYY-MM-DD>/<folder>/status.json
+~/atlas/state.json                        the last build of each folder, and whether it is done
+~/atlas/repos/<folder>                    its own checkout; build products are removed after each walk
+```
+
+`status.json` holds `app`, `platform`, `household`, `build`, `commit`, `built`,
+`device`, `started`, `finished`, `minutes`, `pictures`, `complete` and `error`.
+A set is filled aside and renamed into place, so a folder with a `finished`
+time is whole. `complete: false` means the walk stopped early: a screen missing
+from that set is not a screen the app lost.
+
+- **Whose data it is has to be said.** An app with no `household` line is
+  refused. Every simulator is made for the run and deleted after it, so no
+  signed-in account can be on it, and a walk does not start while another
+  process holds one of its `ports`.
+- **`minutes` is a hard limit**, the build included. A walk past it is stopped
+  with everything it started, and the pictures it had are kept.
+- **A set shows one day.** A walk that could still be running at midnight lets
+  the other apps go first, then starts just after midnight. Until then the job
+  sleeps, so the queue's `max_minutes` has to cover that wait too.
+- **`until` ends a walk early, as finished**, at the first line of its output
+  that matches: a walk's later parts can cost more than they show every build.
+  `give_up` ends it as failed.
+- **`min_pictures`**: a smaller set is a walk that broke, so it is not
+  published and the build is tried on one more night.
+- **A TV's Home Screen is not a screen of the app.** Each launch is compared
+  with the Home Screen before it, tried once more, then left out and named in
+  `error`.
+- **A failed build is left after its second night**, until the next one.
+- **`keep`** (3) captures per folder stay; below `min_free_gb` (25) nothing runs.
+
+`npx tsx scripts/atlas-night.ts --dry-run` says what tonight would do. To
+schedule it, copy `deploy/atlas/night/screen-atlas.json` to
+`~/night/recurring/`. Its place in the queue is after `fleet-explore-builds`,
+which makes the TV build.
 
 ## `tvloop`
 
@@ -560,16 +722,79 @@ capture supports.
 
 Crawls `targets.url` with a real browser and audits every rendered page: titles,
 descriptions, canonicals and their site-wide duplicates, h1s, JSON-LD validity,
-redirect chains, broken internal links with who links them, bounded
-external-link checks, sitemap-versus-crawl diff, robots.txt sanity. Then
-re-renders each page under a phone profile for viewport meta, content overflow,
-tiny text and tap targets.
+Open Graph tags and their picture, image alt text, redirect chains, broken
+internal links with who links them, and bounded external-link checks. It reads
+the sitemaps robots.txt names, crawls their pages too, and compares them with
+what it found; reads robots.txt as a crawler would; and checks that every
+address in `llms.txt` answers. Then it re-renders each page under a phone profile
+for viewport meta, content overflow, tiny text and tap targets.
 
 A real browser rather than `fetch`, because these are single-page apps and
 `fetch` would bless a blank body.
 
-**Metrics:** `pages_crawled`, `issues_error`, `issues_warn`. Error-severity
-findings fail the run; warnings land in the report artifact.
+**The rules are one file**,
+[`collector/src/web/site-rules.json`](https://github.com/addisdev/fleet-runner/blob/develop/collector/src/web/site-rules.json):
+every limit (a title is 30 to 65 characters, a description 70 to 165), every
+check, and whether it is a `must`, which fails the run, or a `should`, which is
+recorded and does not. No site can loosen them for itself.
+
+**What a site can say** is in `web-specs/<site>/audit.json`, named by
+`suite.flows`. All of it is optional:
+
+| Field | |
+|---|---|
+| `url` | the site this spec is for; a job aimed at another is refused |
+| `indexable` | `false` for a site kept out of search on purpose: the checks marked `index_only` go quiet, and an open robots.txt becomes the surprise |
+| `user_agent` | the name every request gives; the browser's own when unset |
+| `delay_ms` | the least time between two requests the crawl starts; 0 |
+| `ai_crawlers` | `true` to require the rule in `site-rules.json`'s crawler lists: search and AI search in, AI training out |
+| `exclude` | regexes on the path; a match is never requested |
+| `max_pages` | 200. Stopping early is a finding |
+| `external_links` | `skip` to leave links to other sites alone. `max_external` (50) bounds them |
+| `allow_external` | regexes on a hostname; a match is never requested |
+| `mobile` | `false` to leave out the phone pass |
+
+A spec per public site is in `web-specs/sites/`, and `npm run seed:schedules`
+gives each a weekly crawl, switched off until somebody turns it on.
+
+```json
+{ "schema": 1, "job_id": "audit-1", "workload": "web-audit", "executor": "host",
+  "suite": { "kind": "playwright", "flows": "sites/example.com" },
+  "targets": { "url": "https://example.com/" } }
+```
+
+**Metrics:** `pages_crawled`, `issues_error`, `issues_warn`.
+
+**Artifacts:** `<job_id>-audit-report.json`, page by page for a person, and
+`<job_id>-site-audit.json`, the findings as rows for a table. The second one's
+shape is
+[`site-audit.schema.json`](https://github.com/addisdev/fleet-runner/blob/develop/collector/schemas/site-audit.schema.json)
+and does not change under a program that loads it:
+
+```json
+{
+  "schema": 1, "site": "example.com", "date": "2026-01-31",
+  "started_at": "2026-01-31T08:00:04.512Z", "job_id": "audit-1",
+  "start_url": "https://example.com/", "rules_version": 1, "pages_crawled": 42,
+  "rows": [
+    { "site": "example.com", "date": "2026-01-31", "page": "https://example.com/about",
+      "check": "title-length", "level": "should", "detail": "title is 71 characters; 30 to 65 is the rule" }
+  ]
+}
+```
+
+`date` is in UTC. `page` is `null` when the finding is about the whole site. One
+page can have several rows for one check, so those are not a key together. A
+site with nothing wrong has no rows: the fields around them say it was crawled.
+A run that broke before the end uploads neither file.
+
+**What it does not do.** It never signs in. It judges the rendered page, so a
+tag a script adds counts; [`web-unfurl`](#web-unfurl) reads what a preview bot
+sees. It does not measure speed. In `llms.txt` an address on another site is
+asked for only if that site's robots.txt allows it, and only a 404, a 410 or no
+answer at all counts against it; the report's `not_checked` lists the ones left
+alone. A page redirected to another page of the site is audited once, where it
+lands.
 
 ## `web-unfurl`
 
@@ -580,6 +805,62 @@ itself.
 This exists because Open Graph tags injected client-side unfurl as nothing on
 every platform, and **a browser-based check can never see that bug.** It needs
 the raw HTML, which is the opposite of what the rest of the web auditing does.
+
+## `web-read`
+
+Read a public page that builds itself with scripts, for a reader that follows
+robots.txt. A plain fetch of such a page returns an empty shell; this loads one
+URL in a headless browser, waits, and returns what a person would see as text,
+plus the built HTML.
+
+```json
+{ "schema": 1, "job_id": "read-1", "workload": "web-read", "executor": "host",
+  "targets": { "url": "https://example.com/" },
+  "params": { "user_agent": "ExampleReader/1.0 (+https://example.com/reader)" } }
+```
+
+| Param | |
+|---|---|
+| `user_agent` | required: the caller's own honest name, sent exactly as given |
+| `wait_ms` | how long the page gets to build itself after it loads; 3000, at most 15000 |
+| `max_bytes` | where the HTML, and the text, are cut; 2,000,000 |
+
+The answer is the `web_read` object on the `web:read` result row, which
+`fleetr results read-1 --device web:read --json --payload` prints under
+`items[0].payload`:
+
+| `outcome` | Job closes as | Means |
+|---|---|---|
+| `ok` | passed | the page was read. Check `status` too: a 404 page is also a page |
+| `refused` | **skipped** | the site said no: HTTP 401, 403, 429 or 503, or a human check |
+| `left-site` | **skipped** | the page's script went to another site, which was not opened |
+| `error` | failed | nothing readable; `reason` says why |
+
+Every outcome carries `status`, `final_url`, `redirects` and `ms`. Only `ok`
+carries content: `title`, `text` (up to 100,000 characters, with `text_cut`
+saying whether there is more), `bytes`, `truncated`, and `text_sha256` and
+`html_sha256` for the full text and the HTML in the artifact store. A skipped
+job read nothing, so never count it as a pass.
+
+**What it refuses.**
+
+- **It does not read robots.txt.** Whether the page may be read is decided by
+  the caller, before the job is queued.
+- **A human check is an answer, not an obstacle.** The job stops there and
+  returns no content. There is no stealth plugin and no borrowed browser name.
+- **It does nothing on the page.** No clicks, typing, sign-in, downloads or
+  permissions; a page that submits a form by itself ends the job. Each job
+  starts with an empty profile, thrown away afterwards.
+- **Public addresses only**, for the page, its redirects and everything its
+  scripts ask for. The browser runs behind a proxy inside the executor that
+  resolves each name and connects only to the public address it checked.
+- **At most five redirects**, which may lead to another host. A site here is one
+  host, with or without `www.`, because that is what a robots.txt covers.
+
+Needs an executor started with `FLEET_WEB=1`, like the other browser workloads.
+On a host that drives an installed Chrome (`FLEET_CHROMIUM_CHANNEL=chrome`), a
+site with no https ends as `error` with `ERR_BLOCKED_BY_CLIENT`: recent Chrome
+refuses such a page by itself, and the job leaves that protection on.
 
 ## `drain`
 

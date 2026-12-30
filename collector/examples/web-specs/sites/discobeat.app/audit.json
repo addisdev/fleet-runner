@@ -1,0 +1,11 @@
+{
+  "url": "https://discobeat.app/",
+  "user_agent": "TaylabReach/1.0 (+https://taylab.tech)",
+  "delay_ms": 5000,
+  "ai_crawlers": true,
+  "indexable": true,
+  "max_pages": 300,
+  "external_links": "skip",
+  "allow_external": ["(^|\\.)reddit\\.com$", "(^|\\.)redd\\.it$"],
+  "mobile": true
+}

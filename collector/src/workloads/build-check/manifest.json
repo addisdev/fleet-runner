@@ -1,0 +1,109 @@
+{
+  "name": "build-check",
+  "capability": "devices",
+  "executor": "host",
+  "description": "Install a tester build over the one before it on a real phone, open it, visit its main tabs, and again at the largest text.",
+  "params": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "app_id"
+    ],
+    "properties": {
+      "app_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The Android package or Apple bundle id to check."
+      },
+      "install_from": {
+        "enum": [
+          "artifact",
+          "play",
+          "testflight"
+        ],
+        "description": "Where the build comes from. `play` opens the app's page on Google Play and presses Update, as a tester would; it is the only way for an app with Play's automatic protection, and needs the phone's account among the app's testers. `testflight` does the same in the TestFlight app and is the only way onto a real iPhone. An iPhone `artifact` is for simulators. Default: the store, when the job names no app artifact."
+      },
+      "app_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "From a store: how the app's title starts on its Play page, or its name in TestFlight. Install or Update is pressed only under this title, because the same screen shows other apps."
+      },
+      "version_code": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "From Play: the build to wait for."
+      },
+      "version": {
+        "type": "string",
+        "pattern": "^\\d+(\\.\\d+)*$",
+        "description": "From TestFlight: the version to wait for, as in 1.4.0."
+      },
+      "build": {
+        "type": "string",
+        "pattern": "^\\d+(\\.\\d+)*$",
+        "description": "From TestFlight: the build number of that version."
+      },
+      "store_wait_s": {
+        "type": "integer",
+        "minimum": 60,
+        "maximum": 7200,
+        "default": 900,
+        "description": "From a store: how long to wait for the build to be offered and installed before the job is skipped."
+      },
+      "play_wait_s": {
+        "type": "integer",
+        "minimum": 60,
+        "maximum": 7200,
+        "description": "The older name of store_wait_s."
+      },
+      "previous_sha256": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "The tester build before this one. Installed first when the phone does not hold the app. Without it, and with no copy on the phone, the build is installed clean and the row says the update was not tested."
+      },
+      "tabs": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maxItems": 8,
+        "description": "The main tabs by name. Default: whatever the bar along the bottom of the screen offers."
+      },
+      "large_text": {
+        "type": "boolean",
+        "default": true,
+        "description": "Repeat the visit at the largest text size the phone offers. On a real iPhone the size is passed to the app when it is launched, and the phone's own setting is left alone."
+      },
+      "replace_other_signer": {
+        "type": "boolean",
+        "default": false,
+        "description": "Android. When the phone's copy was signed with another key (a debug build), remove it, with its data, and carry on. Without this the job is skipped and says so."
+      },
+      "settle_s": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 60,
+        "default": 20,
+        "description": "How long a screen may take to draw before it counts as blank."
+      }
+    },
+    "description": "Android and iPhone. The app stays installed afterwards, signed in if it was, so the next build is checked over real data."
+  },
+  "example": {
+    "app": {
+      "name": "",
+      "platform": "android",
+      "build": "",
+      "sha256": ""
+    },
+    "params": {
+      "app_id": "",
+      "large_text": true
+    },
+    "targets": {
+      "match": "os ~ 'android'",
+      "exclusive": true
+    }
+  }
+}

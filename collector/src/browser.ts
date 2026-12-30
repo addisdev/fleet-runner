@@ -2,7 +2,7 @@
  * Playwright, asked for rather than assumed.
  *
  * Four host workloads drive a real browser: `web-test`, `web-shots`,
- * `web-audit` and `web-unfurl`. They were reached through a top-level
+ * `web-audit` and `web-read`. They were reached through a top-level
  * `import { chromium } from "playwright"`, which means the executor could not
  * *start* without the package -- and a browser is 400 MB that a brain running
  * on a Raspberry Pi, in a container, or from a shipped binary has no reason to

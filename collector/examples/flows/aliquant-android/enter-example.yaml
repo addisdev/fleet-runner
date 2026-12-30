@@ -1,0 +1,30 @@
+# Aliquant Android: into the made-up household ("See an example" on the first screen).
+#
+# The example is built into the app and needs no account and no server, which is what lets explore use a build that can
+# reach neither. Its buckets and dashboards can be changed; its accounts and transactions cannot.
+#
+# The harness runs this AFTER it has reset the app and launched it, so the flow must not restart it: `stopApp: false`.
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Skip|Your net worth, in one number\\."
+    timeout: 45000
+# The tour, on a new install.
+- tapOn:
+    text: "Skip"
+    optional: true
+- extendedWaitUntil:
+    visible: "Your net worth, in one number\\."
+    timeout: 15000
+# Under the largest text the button sits below the fold.
+- scrollUntilVisible:
+    element:
+      text: "See an example"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "See an example"
+- extendedWaitUntil:
+    visible: "Example — not your money"
+    timeout: 30000

@@ -1,0 +1,16 @@
+{
+  "name": "fleet-owed-lines",
+  "owner": "fleet-runner",
+  "command": [
+    "bash",
+    "-lc",
+    "source ~/explore/env.sh && cd ~/fleet-runner/collector && export FLEET_URL=http://127.0.0.1:8789 && npx tsx scripts/owed-lines.ts --config ~/explore/owed-lines.json --warm \"WARM_MIN_FREE_PCT=45 bash ~/harness/shelf.sh warm pilot\""
+  ],
+  "priority": 82,
+  "needs_gb": 35,
+  "unloads_shelf": false,
+  "max_minutes": 120,
+  "nights": "daily",
+  "wait_minutes": 120,
+  "gateway_key": "fleet"
+}

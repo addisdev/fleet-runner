@@ -5,7 +5,7 @@
  * in October 2026: thirteen offline iOS rows that were simulator UUIDs from
  * runs long gone, and a Roku listed twice -- `roku-ip-192-168-50-20`, from a
  * sweep where the box answered SSDP but not device-info, offline beside the
- * `roku-X01600EMFRJ9` it really is. A fan-out with no pool reaches every row,
+ * `roku-X00000000001` it really is. A fan-out with no pool reaches every row,
  * and a shelf where a third of the entries are ghosts is a shelf nobody reads.
  *
  * Forgetting here is what `DELETE /api/devices/:id` does: the row goes, the

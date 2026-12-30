@@ -19,8 +19,8 @@
     "max_attempts": 1
   },
   "params": {
-    "app_id": "com.taylab.dozehound",
-    "app_name": "Dozehound",
+    "app_id": "com.taylab.sleepymeadow",
+    "app_name": "Sleepy Meadow",
     "app_key": "dozehound-tvos",
     "surface": "dpad",
     "missions": [
@@ -30,7 +30,7 @@
     "findings_per_night": 5,
     "replay_attempts": 2,
     "changed": {
-      "repo": "~/explore/builds/dozehound-tvos",
+      "repo": "~/explore/builds/dozehound",
       "since": "24 hours ago"
     },
     "model": {

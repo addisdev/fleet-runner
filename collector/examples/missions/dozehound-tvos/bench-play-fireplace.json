@@ -1,10 +1,10 @@
 {
-  "id": "bench-meadow-link",
+  "id": "bench-play-fireplace",
   "app": "dozehound-tvos",
-  "title": "See how to unlock Meadow",
+  "title": "Play Fireplace",
   "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
-  "goal": "Open the Meadow channel and stop on the screen that explains how to link an account.",
-  "success": "the screen asks to link a Dozehound account and shows a code",
+  "goal": "Start the Fireplace sound playing and leave it on screen.",
+  "success": "the Fireplace picture fills the screen and is not paused",
   "budget": {
     "steps": 8,
     "minutes": 6
@@ -17,10 +17,14 @@
   ],
   "check": {
     "text": [
-      "Link your Dozehound account"
+      "Fireplace"
+    ],
+    "absent_text": [
+      "Settings",
+      "Paused"
     ]
   },
   "screens": [
-    "link"
+    "player"
   ]
 }

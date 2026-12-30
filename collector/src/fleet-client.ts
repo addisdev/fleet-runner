@@ -64,16 +64,37 @@ export async function post(url: string, body: unknown) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`POST ${url} -> ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`POST ${url} -> ${res.status}`), { status: res.status });
+}
+
+/** Waits between tries at a result, five minutes in all: longer than a collector restart, shorter than most leases. */
+const RESULT_RETRY_S = [1, 2, 4, 8, 15, 30, 60, 60, 60, 60];
+
+/** No answer at all, or an answer that says "later". Any other refusal would be the same next time. */
+function worthRetrying(e: unknown): boolean {
+  const status = (e as { status?: number }).status;
+  return status === undefined || status >= 500 || status === 408 || status === 429;
 }
 
 /**
  * Post one result row. Every host workload's rows go through here, so this is
  * where a row that says `ok: false` and nothing else is given a reason -- see
  * result-reason.ts.
+ *
+ * A collector that is restarting when a job ends must not cost the job its
+ * result, so a row is sent again for up to five minutes. Sending one twice is
+ * safe: the collector keeps one row per job, device and iteration.
  */
 export const postResult = withFailureReasons(async (row: Record<string, unknown>) => {
-  await post("/results", { schema: 1, kind: "result", ...row });
+  for (let i = 0; ; i++) {
+    try {
+      return await post("/results", { schema: 1, kind: "result", ...row });
+    } catch (e) {
+      if (i >= RESULT_RETRY_S.length || !worthRetrying(e)) throw e;
+      log(`result for ${String(row.job_id)} not delivered (${(e as Error).message}); trying again in ${RESULT_RETRY_S[i]}s`);
+      await new Promise((r) => setTimeout(r, RESULT_RETRY_S[i] * 1000));
+    }
+  }
 });
 
 export async function postBeacon(jobId: string, deviceId: string, extra: Record<string, unknown>) {

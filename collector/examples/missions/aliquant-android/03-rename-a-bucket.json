@@ -1,0 +1,17 @@
+{
+  "id": "aliquant-rename-a-bucket",
+  "app": "aliquant-android",
+  "title": "A change of plan",
+  "persona": "Someone who has given up on a hot tub and wants the same money to be for a sauna.",
+  "goal": "On the Buckets tab, open the bucket Hot tub, edit it so that its name is Sauna, and save. Go back to the list of buckets.",
+  "success": "The bucket is called Sauna in the list, and no bucket is called Hot tub.",
+  "budget": { "steps": 35, "minutes": 20 },
+  "surfaces": ["touch"],
+  "screens": ["BucketsScreen", "BucketEditorScreen"],
+  "setup_flow": "aliquant-android/enter-example.yaml",
+  "check": {
+    "text": ["Sauna", "Emergency fund"],
+    "absent_text": ["Hot tub"]
+  },
+  "block": ["\\bcreate (an |your )?account\\b", "\\bconnect a bank\\b", "\\bbank sync\\b", "\\bshare\\b", "\\bsend\\b", "\\breport a problem\\b", "\\bfeedback\\b"]
+}

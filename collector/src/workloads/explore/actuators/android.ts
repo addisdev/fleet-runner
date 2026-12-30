@@ -17,10 +17,12 @@
  * escaped for `input text` can be tested without a phone.
  */
 import { execFile } from "node:child_process";
+import { cpus, loadavg } from "node:os";
 import { promisify } from "node:util";
 import { exec } from "../../../fleet-client.js";
 import { parseAndroidDensity, parseUiautomatorDump, type A11yNode } from "../../../a11y-tree.js";
 import { parseCrashLogcat } from "../../../soak-samples.js";
+import { installAnswer } from "../../build-check/phone.js";
 import { ADB } from "../../device.js";
 import type { Target } from "../../types.js";
 import type { Action, Actuator, ActuatorCaps, CrashReport, Key, Observation } from "../types.js";
@@ -116,6 +118,44 @@ export function parseAnrEvents(events: string, pkg: string): string[] {
   return out;
 }
 
+/** One `am_anr` line: `10-02 02:19:34.180  568  600 I am_anr  : [0,2450,com.x,flags,reason, which may hold commas]`. */
+function anrLine(line: string): { at: number | null; process: string; reason: string } | null {
+  const m = /\bam_anr\b\s*:\s*\[-?\d+,-?\d+,([^,]+),-?\d+,(.*)\]\s*$/.exec(line);
+  if (!m) return null;
+  // The buffer has no year; only the distance between two lines is ever used, so any one year will do.
+  const t = /^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3})/.exec(line.trim())?.slice(1).map(Number);
+  return { at: t ? Date.UTC(2000, t[0] - 1, t[1], t[2], t[3], t[4], t[5]) : null, process: m[1].trim(), reason: m[2].trim() };
+}
+
+/**
+ * What surrounded the app's newest ANR: its whole reason, the other processes
+ * that stopped responding within a minute of it, and, for an emulator, how busy
+ * the computer it runs on was.
+ *
+ * An emulator starved of processor time freezes every app on it, and the
+ * finding then blames whichever one was being explored. This only says so: an
+ * app that hogs the device freezes its neighbors too, so the finding is still
+ * filed, at its own severity, for a person or the daily pass to rule on.
+ */
+export function anrSurroundings(events: string, pkg: string, host: { load: number; cores: number } | null = null): string {
+  const all = events.replace(/\r/g, "").split("\n").map(anrLine).filter((a) => a !== null);
+  const isApp = (p: string) => p === pkg || p.startsWith(`${pkg}:`);
+  const own = all.filter((a) => isApp(a.process)).pop();
+  const out: string[] = [];
+  if (own?.reason) out.push(`Android's reason: ${own.reason.slice(0, 300)}.`);
+  if (own && own.at !== null) {
+    const at = own.at;
+    const others = [...new Set(all.filter((a) => !isApp(a.process) && a.at !== null && Math.abs(a.at - at) <= 60_000).map((a) => a.process))];
+    if (others.length > 0) {
+      out.push(`Other processes also stopped responding within a minute (${others.slice(0, 4).join(", ")}), so the whole device may have been stalled.`);
+    }
+  }
+  if (host) {
+    out.push(`The computer running the emulator had a load of ${Math.round(host.load)} on ${host.cores} cores${host.load > host.cores * 2 ? ": more than twice what it can run at once" : ""}.`);
+  }
+  return out.join(" ");
+}
+
 /**
  * Where focus is, as one line a model can read.
  *
@@ -208,12 +248,21 @@ export type AndroidActuatorOptions = {
   /** "dpad" for a TV. Default: decided from the device (leanback feature). */
   surface?: "touch" | "dpad";
   log?: (msg: string) => void;
+  /**
+   * What to do about an app that refuses screenshots (FLAG_SECURE), for which
+   * screencap answers with nothing at all. Default: throw, because an explorer
+   * without a picture has nothing to show its model. With this, `observe`
+   * returns an empty `png` and the tree, which is enough to tell a screen that
+   * drew from one that did not.
+   */
+  pictureOptional?: boolean;
 };
 
 export class AndroidActuator implements Actuator {
   readonly target: Target;
   caps: ActuatorCaps;
   private log: (m: string) => void;
+  private pictureOptional: boolean;
   private crashBaseline: number | null = null;
   private anrBaseline: number | null = null;
   private appId: string | null = null;
@@ -221,6 +270,7 @@ export class AndroidActuator implements Actuator {
   constructor(target: Target, opts: AndroidActuatorOptions = {}) {
     this.target = target;
     this.log = opts.log ?? (() => {});
+    this.pictureOptional = opts.pictureOptional ?? false;
     this.caps = AndroidActuator.capsFor(opts.surface ?? "touch");
   }
 
@@ -254,7 +304,24 @@ export class AndroidActuator implements Actuator {
       // -g grants every runtime permission the manifest asks for, so the
       // explorer starts where a returning user is rather than spending its
       // first steps on dialogs it will see every night.
-      await exec(ADB, ["-s", this.target.id, "install", "-r", "-g", opts.file], { timeout: 180_000 });
+      const file = opts.file;
+      const install = () => exec(ADB, ["-s", this.target.id, "install", "-r", "-g", file], { timeout: 180_000 });
+      try {
+        await install().catch((e: Error & { killed?: boolean }) => {
+          // Seen on the lab's S8+ (2026-12-27): adb said nothing for three
+          // minutes, and the next install of the same build went straight in.
+          if (!e.killed) throw e;
+          this.log("adb install did not finish in 3 minutes; trying once more");
+          return install();
+        });
+      } catch (e) {
+        // adb's own message is mostly the build's path, and what it is cut to
+        // ended before the reason.
+        const x = e as Error & { stdout?: string; stderr?: string; killed?: boolean };
+        if (x.killed) throw new Error(`${appId} was not installed: adb did not finish in 3 minutes, twice`);
+        const said = installAnswer(`${x.stdout ?? ""}\n${x.stderr ?? ""}\n${x.message}`);
+        throw new Error(`${appId} was not installed: ${said.kind === "ok" ? "adb gave no reason" : said.why}`);
+      }
     }
     // `pm clear` can fail while the app's "keeps stopping" dialog is up after
     // a crash (seen on ultra: two replays in a row lost to it). Dismiss what
@@ -319,7 +386,7 @@ export class AndroidActuator implements Actuator {
       this.tree().then((n) => ({ nodes: n, error: null }), (e: Error) => ({ nodes: null, error: e })),
     ]);
     const png = shot.stdout;
-    const size = pngSize(png);
+    const size = pngSize(png) ?? (this.pictureOptional && png.length === 0 ? await this.screenSize() : null);
     if (!size) throw new Error(`screencap returned ${png.length} bytes that are not a PNG`);
 
     const nodes: A11yNode[] | null = treeResult.nodes;
@@ -472,6 +539,7 @@ export class AndroidActuator implements Actuator {
     let count = 0;
     const signatures: string[] = [];
     let excerpt = "";
+    let around: string | undefined;
     try {
       const { stdout } = await exec(ADB, ["-s", this.target.id, "logcat", "-b", "crash", "-d", "-t", "4000"],
         { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
@@ -498,11 +566,13 @@ export class AndroidActuator implements Actuator {
       if (fresh > 0) {
         count += fresh;
         signatures.push(...anrs.slice(-fresh));
+        const emulated = this.target.id.startsWith("emulator-");
+        around = anrSurroundings(stdout, appId, emulated ? { load: loadavg()[0], cores: cpus().length } : null) || undefined;
       }
     } catch (e) {
       problems.push(`logcat -b events failed: ${(e as Error).message.slice(0, 120)}`);
     }
-    return { count, signatures, excerpt, problems };
+    return { count, signatures, excerpt, problems, ...(around ? { around } : {}) };
   }
 
   async close(): Promise<void> {

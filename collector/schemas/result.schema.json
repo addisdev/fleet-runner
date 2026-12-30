@@ -198,6 +198,26 @@
         "explore_bench_total": { "type": "integer", "description": "explore (bench mode): bench missions run" }
       }
     },
+    "web_read": {
+      "type": "object",
+      "description": "web-read: what one public page became once its scripts had run. title, text, html_sha256, text_sha256, bytes and truncated are present only when outcome is ok; a page that was refused or left is not quoted.",
+      "required": ["outcome", "status", "final_url", "redirects", "ms"],
+      "properties": {
+        "outcome": { "enum": ["ok", "refused", "left-site", "error"] },
+        "reason": { "type": "string", "description": "why the outcome is not ok" },
+        "status": { "type": ["integer", "null"], "description": "HTTP status of the main document. An ok page can be a 404: read this before trusting the text" },
+        "final_url": { "type": ["string", "null"], "description": "the last main document's address, after redirects" },
+        "redirects": { "type": "integer" },
+        "ms": { "type": "integer" },
+        "title": { "type": "string" },
+        "text": { "type": "string", "description": "the visible text, up to 100,000 characters; the text artifact has the rest" },
+        "text_cut": { "type": "boolean", "description": "true when text here is shorter than the text artifact" },
+        "text_sha256": { "type": "string" },
+        "html_sha256": { "type": "string" },
+        "bytes": { "type": "integer", "description": "size of the built HTML in UTF-8, before max_bytes cut it" },
+        "truncated": { "type": "boolean", "description": "true when max_bytes cut the HTML or the text" }
+      }
+    },
     "upgrade": {
       "type": "object",
       "description": "upgrade-test: which step of the upgrade this row is about, and between which two builds.\n\nThe stage is the whole value of the row. A failure at install-old or seed is the OLD build's problem and says nothing about the upgrade; at upgrade it is packaging (a signature mismatch, a downgraded versionCode); at launch it is a migration that crashes on start; at verify it upgraded, launched, and the data is wrong. 'upgrade-test failed' without the stage sends somebody to read the wrong logs.",
@@ -209,6 +229,31 @@
           "type": "boolean",
           "description": "False means the old build was uninstalled first, which makes the run measure nothing and exists only as a deliberate contrast when a migration is suspected."
         }
+      }
+    },
+    "build_check": {
+      "type": "object",
+      "description": "build-check: a tester build tried on a phone. problems is empty when it passed; notes say what the pass does not cover (a clean install, a signed-out app), and must be read with it.",
+      "properties": {
+        "stage": { "enum": ["install-previous", "before", "install", "open", "tabs", "large-text", "done"], "description": "How far it got" },
+        "updated": { "type": "boolean", "description": "True only when an older build was on the phone and this one replaced it" },
+        "from_version": { "type": "string" },
+        "to_version": { "type": "string" },
+        "tabs": { "type": "array", "items": { "type": "string" }, "description": "The main tabs that were opened, by name" },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stage": { "type": "string" },
+              "screen": { "type": "string" },
+              "kind": { "enum": ["crash", "blank", "left_app", "tab_missing", "data_lost", "install"] },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "shots": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Screen name to the sha256 of its picture; crash_log is text" }
       }
     },
     "artifacts": {

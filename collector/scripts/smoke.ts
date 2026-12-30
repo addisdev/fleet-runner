@@ -14,13 +14,15 @@ import { parseNetworkProfile } from "../src/network-shape.js";
 import { runPowerChecks } from "../src/power.test.js";
 import { runEvalChecks } from "../src/api/evals.test.js";
 import { runDeviceParserChecks } from "../src/device-parsers.test.js";
-import { runDriverChecks, runDescriptorChecks } from "../src/drivers/drivers.test.js";
+import { runDevicectlFolderChecks, runDriverChecks, runDescriptorChecks } from "../src/drivers/drivers.test.js";
 import { runZipChecks } from "../src/zip-dir.test.js";
 import { runTailnetChecks } from "../src/tailnet.test.js";
 import { runConfigChecks } from "../src/config.test.js";
 import { runDbChecks } from "../src/db.test.js";
 import { runAlertChecks } from "../src/alerts.test.js";
 import { runSkipChecks } from "../src/skip.test.js";
+import { runPeerProxyChecks } from "../src/api/peers.test.js";
+import { runNetworkShapeChecks } from "../src/network-shape.test.js";
 import { runReservationChecks } from "../src/reserved.test.js";
 import { runReasonChecks } from "../src/result-reason.test.js";
 import { runWebSigninChecks } from "../src/web-signin.test.js";
@@ -32,10 +34,13 @@ import { runEnrolChecks } from "../src/workloads/enrol/enrol.test.js";
 import { runTvloopChecks } from "../src/workloads/tvloop/tvloop.test.js";
 import { runColdStartChecks } from "../src/workloads/cold-start/cold-start.test.js";
 import { runAtlasChecks } from "../src/workloads/atlas/atlas.test.js";
+import { runAtlasNightChecks } from "../src/workloads/atlas/night.test.js";
 import { runFindingsChecks } from "../src/findings.test.js";
+import { runFindingGroupStoreChecks } from "../src/workloads/explore/finding-groups.test.js";
 import { runRegressionChecks } from "../src/workloads/regressions.test.js";
 import { runFlowChecks } from "../src/workloads/flows.test.js";
 import { runDeviceChecks } from "../src/workloads/device.test.js";
+import { runBuildCheckChecks } from "../src/workloads/build-check/build-check.test.js";
 import { referenceDigest } from "./conformance.js";
 import { redact, keychainPassword } from "../src/secrets.js";
 
@@ -1670,13 +1675,13 @@ for (const [workload, device] of [["web-audit", "web:audit"], ["web-unfurl", "we
     check("a scratch simulator does not join",
       !fleetOwned(simulatorName("A92E6FCA-7A8C-4255-ADA2-AF835850A259", SIMS)));
     // Real hardware simctl has never heard of is in: somebody cabled it up.
-    check("a cabled phone joins", fleetOwned(simulatorName("988a1b3541354f565a", SIMS)));
-    check("a phone joins even with no simctl at all", fleetOwned(simulatorName("988a1b3541354f565a", null)));
+    check("a cabled phone joins", fleetOwned(simulatorName("0123456789abcdef01", SIMS)));
+    check("a phone joins even with no simctl at all", fleetOwned(simulatorName("0123456789abcdef01", null)));
 
     // The rule has to cover every kind of virtual device. Gating iOS only is
     // exactly what let an emulator named `jerv-test` into the fleet.
     check("an emulator serial is recognised as virtual", isAndroidEmulatorSerial("emulator-5554"));
-    check("a phone serial is not", !isAndroidEmulatorSerial("988a1b3541354f565a"));
+    check("a phone serial is not", !isAndroidEmulatorSerial("0123456789abcdef01"));
     check("a scratch AVD does not join", !fleetOwned("jerv-test"));
 
     // Membership must gate JOBS, not only presence. It gated only presence,
@@ -1859,7 +1864,7 @@ for (const [workload, device] of [["web-audit", "web:audit"], ["web-unfurl", "we
     suite: {
       kind: "xcuitest", project: "/tmp/x.xcodeproj", scheme: "X",
       credentials: {
-        account: "showcase@greenfol.io",
+        account: "showcase@example.com",
         email_var: "GREENFOLIO_TEST_EMAIL",
         password_var: "GREENFOLIO_TEST_PASSWORD",
       },
@@ -1870,7 +1875,7 @@ for (const [workload, device] of [["web-audit", "web:audit"], ["web-unfurl", "we
   check("a job may name the account it signs in as", good.status === 201, `status ${good.status}`);
   const back = await json("GET", `/api/jobs/${OK}`);
   check("the account survives the round trip",
-    back.body?.spec?.suite?.credentials?.account === "showcase@greenfol.io",
+    back.body?.spec?.suite?.credentials?.account === "showcase@example.com",
     JSON.stringify(back.body?.spec?.suite?.credentials));
   await json("POST", `/api/jobs/${OK}/cancel`, {});
 
@@ -2853,6 +2858,7 @@ runDeviceParserChecks(check);
 // throws, to prove one broken driver cannot empty the shelf.
 await runDriverChecks(check);
 runDescriptorChecks(check);
+await runDevicectlFolderChecks(check);
 
 // --- reading a build's size ---
 //
@@ -3062,6 +3068,8 @@ runAlertChecks(check);
 // Honest green: how a job closes (done, failed, skipped), every failure saying
 // why, and the registry keeping to real things.
 runSkipChecks(check);
+runPeerProxyChecks(check);
+runNetworkShapeChecks(check);
 await runReservationChecks(check);
 await runReasonChecks(check);
 // Web sign-in: the manifest and the job agree before a browser launches.
@@ -3113,10 +3121,13 @@ await runTvloopChecks(check);
 // cold-start's refusals and its iOS rows, against a fake context.
 await runColdStartChecks(check);
 await runAtlasChecks(check);
+await runAtlasNightChecks(check);
 
 // The night-QA findings store, decisions first: dedupe, the issue cap, the
 // armed GitHub path and the digest timer, against a temp database of its own.
 await runFindingsChecks(check);
+// A verdict given under an earlier fingerprint still holds.
+await runFindingGroupStoreChecks(check);
 
 // The ui-test side of regression tests: which app, a stored flow made
 // runnable, the crash-buffer judgement, and what each run reports.
@@ -3126,6 +3137,7 @@ await runRegressionChecks(check);
 // upload names, and runFlow against a fake Maestro.
 await runFlowChecks(check);
 runDeviceChecks(check);
+runBuildCheckChecks(check);
 
 // --- night-QA findings, over HTTP ---
 //

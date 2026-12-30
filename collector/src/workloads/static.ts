@@ -28,6 +28,7 @@ type Loader = () => Promise<{ run?: unknown }>;
 
 export const BUNDLED: Record<string, Loader> = {
   atlas: () => import("./atlas/index.js"),
+  "build-check": () => import("./build-check/index.js"),
   enrol: () => import("./enrol/index.js"),
   explore: () => import("./explore/index.js"),
   "cold-start": () => import("./cold-start/index.js"),
@@ -35,6 +36,7 @@ export const BUNDLED: Record<string, Loader> = {
   "size-report": () => import("./size-report/index.js"),
   tvloop: () => import("./tvloop/index.js"),
   "upgrade-test": () => import("./upgrade-test/index.js"),
+  "web-read": () => import("./web-read/index.js"),
 };
 
 /** The names in this map, for the test that compares it with the disk walk. */

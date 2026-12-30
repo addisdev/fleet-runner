@@ -71,6 +71,13 @@
         "type": "integer",
         "description": "Candidates replayed per mission, worst first. Default 6."
       },
+      "confirm_checks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Replay only candidates of these checks, e.g. [\"goal\"]. Default every check."
+      },
       "conditions": {
         "type": "array",
         "items": {
@@ -133,7 +140,7 @@
         "large-text"
       ],
       "credentials": {
-        "account": "showcase@greenfol.io",
+        "account": "showcase@example.com",
         "email_var": "GREENFOLIO_TEST_EMAIL",
         "password_var": "GREENFOLIO_TEST_PASSWORD"
       }

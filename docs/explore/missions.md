@@ -28,14 +28,15 @@ file. `<app>` is the job's `app_key`.
 | `title` | yes | Shown on findings and in the trajectory sheet |
 | `persona` | yes | Who the model pretends to be, in a sentence |
 | `goal` | yes | What to try, in a sentence or two |
-| `success` | | How the judge decides the goal held, read against the final screen. Without it there is no goal check |
+| `success` | | How the judge decides the goal held, read against the final screen and what appeared on the way. Without it there is no goal check |
+| `claim` | | One claim to settle rather than ground to cover, as an [owed line](owed-lines.md) is: the explorer is told to answer on the screen that shows it instead of moving on, and the claim is checked part by part. Needs a `success` |
 | `budget.steps` | | Model steps, 3 to 300. Default 40 |
 | `budget.minutes` | | Wall time. Default 30 |
 | `surfaces` | | `touch`, `dpad` or both. A card is skipped on a device of the other kind |
 | `screens` | | Screen words this card tends to reach, matched against [today's changes](how-it-works.md#aimed-at-todays-work) |
 | `allow` | | Dangerous classes this card may touch: `delete`, `purchase`, `invite`, `sign_out`. See [the leash](safety.md#what-is-refused) |
 | `block` | | Extra patterns this card must not touch, as case-insensitive regular expressions over the control's label |
-| `setup_flow` | | A Maestro flow, relative to the flows directory, run after reset to sign in |
+| `setup_flow` | | A Maestro flow, relative to the flows directory, run after reset to sign in or allow a permission. The app is already running, so a flow that allows one must restart it (`stopApp: true`): an app that read the permission at start would not see it |
 | `launch_args` | | Launch arguments. See [below](#launch-arguments) |
 | `conditions` | | Conditions this card always runs under, together: `["large-text", "dark"]`. Overrides the job's [rotation](job.md#conditions). Same names as `params.conditions`; an unknown one makes the card a problem |
 | `check` | | A bench card's end state. See [bench cards](#bench-cards) |
@@ -139,6 +140,11 @@ evaluate without a model:
 | `focused_label` | The focused element's label contains it (TV cards) |
 | `screen` | The final screen's name contains it |
 
+On tvOS the tree also holds what is off screen: every tile on Sleepy Meadow's
+Home is in it from the first look, and "Leaving Home, Trails." contains
+"Trails". So check that a card does not already pass on the screen the app
+opens on, and give `focused_label` enough of the label to name one tile.
+
 Bench cards run only in bench mode (`params.bench: true`), unless `missions`
 names them, and exploration cards only outside it. Bench missions run with no judge and file nothing; the number
 that comes out is how many end states the model reached. See
@@ -151,7 +157,9 @@ that comes out is how many end states the model reached. See
 | `bug-garden/` | 7 exploration, 20 bench, all on the fixture app |
 | `greenfolio/` | 3 Android: the sign-in gate, forgot password, a read-only signed-in tour |
 | `greenfolio-ios/` | 2 iOS, offline: the sign-in gate, creating an account with no network |
+| `jerv/` | 6 Android: the sign-in gate, a first ride, a second ride (both start with location allowed, by `flows/jerv/allow-location.yaml`), Play signed out, how to report a rider (needs a test account, so it is left out where there is none), Settings. The nightly Android build is signed out and has no server |
+| `aliquant-android/` | 6 Android: a first look, setting money aside, renaming a bucket, finding where the money went, a dashboard of your own, leaving the example. All but the first start in the app's own made-up household (`flows/aliquant-android/enter-example.yaml`), which needs no account and no server |
 | `homelake-android/` | 3 Android, on the HomeLake `.dev` debug build: a stranger who only uses the phone (no hub), then a visitor in the demo household (joined with its standing invite by `flows/homelake-android/join-demo.yaml`), then the same visit looking for clipped text. See [the demo invite](#a-secret-that-lives-in-a-file) |
 | `dozehound-tv/` | Android TV / Fire TV: 3 exploration, 10 bench |
-| `dozehound-tvos/` | tvOS: 1 exploration, 10 bench, end states taken from a hand walk on a tvOS 26.5 simulator |
+| `dozehound-tvos/` | tvOS: 1 exploration, 10 bench, for Sleepy Meadow. Five were replaced on 2026-12-24 after the app changed; end states from a hand walk with `-uiTestStubCatalog`, replayed by [`explore-tv-check.ts --tvos`](measuring.md#tv-checks) |
 | `fakeroku/` | 10 bench, for tvloop's fake Roku |

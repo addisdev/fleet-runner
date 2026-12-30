@@ -13,7 +13,7 @@ notifications — and nothing is notified twice, ever.
 
 | Rule | Fires when |
 |---|---|
-| `device-offline` | No check-in for `FLEET_ALERT_DEVICE_OFFLINE_S` (default 15 min) |
+| `device-offline` | A named or reserved device has not checked in for `FLEET_ALERT_DEVICE_OFFLINE_S` (default 15 min) |
 | `thermal-critical` | A device still reporting is thermally critical |
 | `low-battery` | Below `FLEET_ALERT_LOW_BATTERY_PCT` (default 15) and not charging |
 | `job-failed` | A job failed in the last 24 h |

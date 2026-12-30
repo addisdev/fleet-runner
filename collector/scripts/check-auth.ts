@@ -305,14 +305,14 @@ try {
 
   console.log("delegation");
   {
-    const w = await call("GET", "/api/v1/whoami", { token: GATEWAY, headers: { "x-fleet-actor": "carol@wbd.com" } });
-    check("a delegate token may name the person it acts for", w.body.actor === "carol@wbd.com" && w.body.verified === true, JSON.stringify(w.body));
-    const j = await call("POST", "/api/v1/jobs", { token: GATEWAY, body: spec, headers: { "x-fleet-actor": "carol@wbd.com", "x-fleet-source": "mcp" } });
+    const w = await call("GET", "/api/v1/whoami", { token: GATEWAY, headers: { "x-fleet-actor": "carol@example.com" } });
+    check("a delegate token may name the person it acts for", w.body.actor === "carol@example.com" && w.body.verified === true, JSON.stringify(w.body));
+    const j = await call("POST", "/api/v1/jobs", { token: GATEWAY, body: spec, headers: { "x-fleet-actor": "carol@example.com", "x-fleet-source": "mcp" } });
     const s = await call("GET", `/api/v1/jobs/${j.body.job_id}/summary`, { token: READ });
-    check("the job is carol's", s.body.requested_by === "carol@wbd.com" && s.body.source === "mcp", JSON.stringify([s.body.requested_by, s.body.source]));
-    const other = await call("POST", `/api/v1/jobs/${j.body.job_id}/cancel`, { token: GATEWAY, headers: { "x-fleet-actor": "dave@wbd.com" } });
+    check("the job is carol's", s.body.requested_by === "carol@example.com" && s.body.source === "mcp", JSON.stringify([s.body.requested_by, s.body.source]));
+    const other = await call("POST", `/api/v1/jobs/${j.body.job_id}/cancel`, { token: GATEWAY, headers: { "x-fleet-actor": "dave@example.com" } });
     check("dave, through the same gateway, cannot cancel carol's job", other.status === 403);
-    const audit = await call("GET", "/api/v1/audit?actor=carol%40wbd.com", { token: ADMIN });
+    const audit = await call("GET", "/api/v1/audit?actor=carol%40example.com", { token: ADMIN });
     check("the audit log names carol, via mcp", audit.body.items.some((e: any) => e.source === "mcp" && e.verified === true), JSON.stringify(audit.body.items[0]));
   }
 

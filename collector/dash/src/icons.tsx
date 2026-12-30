@@ -430,6 +430,7 @@ const WORKLOAD_ICON: Record<string, IconName> = {
   "web-shots": "visual",
   "web-audit": "audit",
   "web-unfurl": "audit",
+  "web-read": "globe",
   pipeline: "pipeline",
   archive: "archive",
   digest: "digest",
@@ -453,6 +454,7 @@ const WORKLOAD_ICON: Record<string, IconName> = {
   "llm-eval": "judged",
   "size-report": "scale",
   "upgrade-test": "upgrade",
+  "build-check": "upgrade",
   atlas: "visual",
 };
 

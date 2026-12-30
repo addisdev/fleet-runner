@@ -1,12 +1,12 @@
 {
-  "id": "bench-focus-naptime",
+  "id": "bench-play-and-back",
   "app": "dozehound-tvos",
-  "title": "Point at Naptime",
+  "title": "Play, then back to Home",
   "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
-  "goal": "Move the highlight to the Naptime tile without starting anything.",
-  "success": "the Naptime tile is highlighted",
+  "goal": "Start the Play channel, then open Home again.",
+  "success": "Home is showing and says Play is on now",
   "budget": {
-    "steps": 6,
+    "steps": 10,
     "minutes": 6
   },
   "surfaces": [
@@ -16,9 +16,12 @@
     "-uiTestStubCatalog"
   ],
   "check": {
-    "focused_label": "Naptime"
+    "text": [
+      "Play, on now"
+    ]
   },
   "screens": [
-    "channel_bar"
+    "player",
+    "home"
   ]
 }

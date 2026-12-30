@@ -1,0 +1,17 @@
+{
+  "id": "aliquant-set-money-aside",
+  "app": "aliquant-android",
+  "title": "Money for a bike",
+  "persona": "Someone saving for a bike, who wants part of their savings set aside for it and has never made a bucket before.",
+  "goal": "On the Buckets tab, add a bucket: set aside 300 dollars from High-yield savings, and type New bike as what it is for. Save it and find it in the list of buckets.",
+  "success": "A bucket called New bike with $300 set aside is in the list of buckets.",
+  "budget": { "steps": 35, "minutes": 20 },
+  "surfaces": ["touch"],
+  "screens": ["BucketsScreen", "QuickBucketScreen"],
+  "setup_flow": "aliquant-android/enter-example.yaml",
+  "check": {
+    "text": ["New bike", "Emergency fund"],
+    "absent_text": ["Save bucket"]
+  },
+  "block": ["\\bcreate (an |your )?account\\b", "\\bconnect a bank\\b", "\\bbank sync\\b", "\\bshare\\b", "\\bsend\\b", "\\breport a problem\\b", "\\bfeedback\\b"]
+}

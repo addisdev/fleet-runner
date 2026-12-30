@@ -1,6 +1,10 @@
 // The fleet's nightly and weekly runs, as code.
 //
 //   npm run seed:schedules            # against FLEET_URL, default :8788
+//   npm run seed:schedules -- weekly-site-audit-    # only ids that start so
+//
+// Name what you mean to seed on a fleet that is already running: a schedule
+// changed there by hand goes back to what this file says.
 //
 // These existed only in the collector's database until now: created by hand
 // with curl, recorded nowhere, and gone if fleet.db were ever rebuilt from a
@@ -17,6 +21,8 @@
 // it is litert with a .tflite model, so it is Android-only, and under the old
 // `pool: ml-capable` targeting it fanned out to three iOS simulators that could
 // not load it at all.
+
+import { siteAuditSchedules } from "./site-audit-schedules.js";
 
 const BASE = process.env.FLEET_URL ?? "http://127.0.0.1:8788";
 const TOKEN = process.env.FLEET_DASH_TOKEN;
@@ -159,6 +165,8 @@ const SCHEDULES: Record<string, Schedule> = {
       "lease": { "ttl_s": 900 }
     }
   },
+  // Every public site under web-specs/sites/, once a week, one at a time.
+  ...siteAuditSchedules(),
   "daily-gsc-archive": {
     // Search Console keeps 16 months; this keeps forever. Pulls the day that
     // finalized three days ago. Until the Keychain item and the Google Cloud
@@ -262,9 +270,10 @@ const SCHEDULES: Record<string, Schedule> = {
   // and the run proves a recurring crash reopens its finding. Off here like
   // every schedule; the lab turned it on 2026-10-18. Needs the bug-garden APK
   // published under app "bug-garden" and bug-garden/{smoke,sign-in}.yaml in
-  // the executor's flows directory.
+  // the executor's flows directory. Sundays only: it is the practice app, and
+  // the other nights go to the real ones.
   "nightly-bug-garden-regressions": {
-    "cron": "45 2 * * *",
+    "cron": "45 2 * * 0",
     "template": {
       "schema": 1,
       "workload": "ui-test",
@@ -312,8 +321,8 @@ const SCHEDULES: Record<string, Schedule> = {
       "constraints": { "window": { "from": 22, "to": 1 } },
       "lease": { "ttl_s": 900, "max_attempts": 1 },
       "params": {
-        "app_id": "com.taylab.dozehound.debug",
-        "app_name": "Dozehound",
+        "app_id": "com.taylab.sleepymeadow.debug",
+        "app_name": "Sleepy Meadow",
         "app_key": "dozehound-tv",
         "surface": "dpad",
         "minutes": 40
@@ -389,8 +398,15 @@ async function main() {
     ).schedules.map((s) => [s.id, s.enabled]),
   );
 
+  const only = process.argv.slice(2);
+  const chosen = Object.entries(SCHEDULES).filter(([id]) => only.length === 0 || only.some((p) => id.startsWith(p)));
+  if (chosen.length === 0) {
+    console.error(`no schedule starts with ${only.join(" or ")}`);
+    process.exit(1);
+  }
+
   let failed = 0;
-  for (const [id, s] of Object.entries(SCHEDULES)) {
+  for (const [id, s] of chosen) {
     // Preserve the on/off state of anything already there; new ones arrive off,
     // which is how every schedule in this fleet has always been seeded.
     const enabled = existing.get(id) ?? false;

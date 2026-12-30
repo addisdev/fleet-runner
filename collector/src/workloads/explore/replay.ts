@@ -125,16 +125,19 @@ export function toMaestro(opts: {
  */
 export async function replayThrough(
   actuator: Actuator, appId: string, executed: Executed[], upTo: number, launchArgs: string[] = [],
+  /** Called after each entry has settled: the goal check reads the screen here. */
+  after?: (e: Executed) => Promise<void>,
 ): Promise<void> {
   for (const e of executed.slice(0, upTo)) {
-    if (e.kind === "relaunch") { await actuator.launch(appId, launchArgs); continue; }
-    if (e.kind === "home") {
+    if (e.kind === "relaunch") await actuator.launch(appId, launchArgs);
+    else if (e.kind === "home") {
       await actuator.act({ kind: "key", key: "home" }).catch(() => {});
       await new Promise((r) => setTimeout(r, 1500));
       await actuator.launch(appId, launchArgs);
-      continue;
+    } else {
+      await actuator.act(e.action);
+      if (e.settleMs > 0) await new Promise((r) => setTimeout(r, e.settleMs));
     }
-    await actuator.act(e.action);
-    if (e.settleMs > 0) await new Promise((r) => setTimeout(r, e.settleMs));
+    await after?.(e);
   }
 }

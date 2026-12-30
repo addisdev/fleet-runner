@@ -67,9 +67,21 @@ const PROXYABLE = [
   "schedules",
 ];
 
-function proxyable(rest: string): boolean {
-  const head = rest.split("?")[0].split("/")[0];
-  return PROXYABLE.includes(head);
+/**
+ * The path under a peer's `/api/` that `rest` (already decoded by the router) means, or null when it is not on the list.
+ *
+ * Built again rather than checked: the first word is this file's own, and every part after it is encoded, so nothing in
+ * `rest` can climb out of the list, start a query or name another host. No page has `.` or `..` in its path.
+ */
+export function peerPath(rest: string): string | null {
+  const [head, ...parts] = rest.split("/");
+  const area = PROXYABLE.find((word) => word === head);
+  if (!area || parts.some((part) => part === "." || part === "..")) return null;
+  try {
+    return [area, ...parts.map((part) => encodeURIComponent(part))].join("/");
+  } catch {
+    return null; // half a character: encodeURIComponent throws
+  }
 }
 
 export type PeerStatus = {
@@ -163,7 +175,8 @@ export function registerPeers(app: FastifyInstance) {
   app.get("/api/peers/:id/*", async (req, reply) => {
     const { id } = req.params as { id: string };
     const rest = (req.params as { "*": string })["*"];
-    if (!proxyable(rest)) {
+    const path = peerPath(rest);
+    if (!path) {
       return reply.code(403).send({ error: `not proxyable: /api/${rest}` });
     }
 
@@ -174,9 +187,11 @@ export function registerPeers(app: FastifyInstance) {
     if (!peer) return reply.code(404).send({ error: `no configured peer with id ${id}` });
     if (!peer.reachable) return reply.code(502).send({ error: `peer ${peer.url} is unreachable: ${peer.error}` });
 
-    const query = req.raw.url?.includes("?") ? req.raw.url.slice(req.raw.url.indexOf("?")) : "";
+    const asked = req.raw.url ?? "";
+    const query = asked.includes("?") ? asked.slice(asked.indexOf("?") + 1) : "";
+    const target = `${peer.url}/api/${path}`;
     try {
-      const res = await fetch(`${peer.url}/api/${rest}${query}`, {
+      const res = await fetch(query ? `${target}?${query}` : target, {
         signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
         headers: peerHeaders(peer.url),
       });

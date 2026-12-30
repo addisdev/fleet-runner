@@ -198,7 +198,7 @@ the dashboard.
 Verified from a LaunchAgent on the runner host, which was the open question:
 
 ```
-signing in as showcase@greenfol.io (password from the mac-xcode Keychain)
+signing in as showcase@example.com (password from the mac-xcode Keychain)
 t = 5.30s  Type '<redacted>' into "Password" SecureTextField
 ```
 
@@ -236,7 +236,7 @@ what the job needs, the executor says which machine can physically reach it.
 Not reluctance, and not the 40 flows. **The apps are not on the devices.**
 
 ```
-$ adb -s 988a1b3541354f565a shell pm list packages | grep -E 'greenfolio|jerv|aliquant'
+$ adb -s 0123456789abcdef01 shell pm list packages | grep -E 'greenfolio|jerv|aliquant'
 (nothing)
 ```
 

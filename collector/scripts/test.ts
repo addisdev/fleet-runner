@@ -182,6 +182,10 @@ step("every workload has an icon");
 step("example job specs validate");
 if (!(await run(process.execPath, [TSX, "scripts/check-examples.ts"]))) failed = true;
 
+// Nothing reaches GitHub, a phone or a model: all three are fakes.
+step("owed lines: a pull request's words to one answer, with a picture");
+if (!(await run(process.execPath, [TSX, "scripts/check-owed-lines.ts"]))) failed = true;
+
 step("metric names match the schema");
 if (!(await run(process.execPath, [TSX, "scripts/check-metrics.ts"]))) failed = true;
 
@@ -201,6 +205,11 @@ if (!(await run(process.execPath, [TSX, "scripts/check-counts.ts"]))) failed = t
 step("alert receiver: one banner per kind per hour");
 if (!(await run(process.execPath, [TSX, "scripts/check-alert-receiver.ts"]))) failed = true;
 
+// web-read's rules, against a site in the same process. The half that drives a
+// browser says SKIPPED where there is none, which includes CI.
+step("web-read: refusals, redirects and a script-built page");
+if (!(await run(process.execPath, [TSX, "scripts/check-web-read.ts"]))) failed = true;
+
 // The shelf picks each device's drawing from its model string; the real
 // fleet's strings are the fixtures, so a regex change cannot quietly redraw
 // a device that is actually on the shelf.
@@ -212,6 +221,14 @@ if (!(await run(process.execPath, [TSX, "scripts/check-device-art.ts"]))) failed
 step("explore: leash, checks and a fake mission");
 if (!(await run(process.execPath, [TSX, "scripts/check-explore.ts"]))) failed = true;
 
+step("explore: a nightly Android build that could reach a backend is refused");
+if (!(await run(process.execPath, [TSX, "scripts/check-night-android.ts"]))) failed = true;
+
+// One planted fault of each kind, on sites in the same process. The half that
+// drives a browser says SKIPPED where there is none, which includes CI.
+step("web-audit: every planted fault is found, and nothing else");
+if (!(await run(process.execPath, [TSX, "scripts/check-site-audit.ts"]))) failed = true;
+
 // openapi.json and the generated client are committed, so a route change that
 // was not regenerated shows up here instead of in a caller's 400.
 step("openapi.json and the client match the route table");
@@ -221,6 +238,10 @@ if (!(await run(process.execPath, [TSX, "scripts/gen-api.ts", "--check"]))) fail
 // answer, and the smoke run below is written for the open default.
 step("auth: scopes, ownership, delegation, revocation (tokens mode)");
 if (!(await run(process.execPath, [TSX, "scripts/check-auth.ts"]))) failed = true;
+
+// The host executor as a program, against a stand-in that drops its results.
+step("the executor outlives a collector that is away when a job ends");
+if (!(await run(process.execPath, [TSX, "scripts/check-executor-post.ts"]))) failed = true;
 
 // --- 5. the collector starts and stops on demand -------------------------
 // Before the smoke run, because if the collector cannot be started from code

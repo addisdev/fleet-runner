@@ -4,6 +4,12 @@
 # resolves the password from its Keychain; neither is ever in this file or in
 # a job spec. Point it only at an account whose data a night of exploring is
 # allowed to touch: the debug build talks to the production backend.
+#
+# No `clearState`, so the app opens on whatever the phone's history left: the
+# welcome (no account yet), "Welcome back" (signed out) or the collection (still
+# signed in, with whichever account that was: the flow leaves it alone).
+#
+# The ids are the app's Compose test tags, which only the debug build exposes.
 appId: ${APP_ID}
 ---
 - launchApp
@@ -13,17 +19,66 @@ appId: ${APP_ID}
     commands:
       - tapOn: "Allow"
 - extendedWaitUntil:
-    visible: "Sign in to your collection"
+    visible:
+      id: "signin_welcome|signin_title|root_signed_in"
     timeout: 20000
-- tapOn: "Email"
-- inputText: ${GREENFOLIO_TEST_EMAIL}
-- tapOn: "Password"
-- inputText: ${GREENFOLIO_TEST_PASSWORD}
-- hideKeyboard
-- tapOn: "I agree to the Terms of Use"
-- tapOn:
-    text: "Sign in"
-    index: 1
+- runFlow:
+    when:
+      visible:
+        id: "signin_welcome"
+    commands:
+      # Below the fold on a small phone or at large text.
+      - scrollUntilVisible:
+          element:
+            id: "signin_welcome_sign_in"
+      - tapOn:
+          id: "signin_welcome_sign_in"
+      - extendedWaitUntil:
+          visible:
+            id: "signin_title"
+          timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: "signin_title"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "signin_email"
+      - tapOn:
+          id: "signin_email"
+      - eraseText: 100
+      - inputText: ${GREENFOLIO_TEST_EMAIL}
+      - hideKeyboard
+      - scrollUntilVisible:
+          element:
+            id: "signin_password"
+      - tapOn:
+          id: "signin_password"
+      - inputText: ${GREENFOLIO_TEST_PASSWORD}
+      - hideKeyboard
+      - scrollUntilVisible:
+          element:
+            id: "signin_submit"
+      - tapOn:
+          id: "signin_submit"
+      # The form goes away when the sign-in worked. Not a wait for the collection:
+      # the one-time passkey offer (server says the account has none, phone has a
+      # fingerprint) is a dialog that hides everything behind it.
+      - extendedWaitUntil:
+          notVisible:
+            id: "signin_submit"
+          timeout: 30000
+      - extendedWaitUntil:
+          visible: "Not now"
+          timeout: 8000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Not now"
+          commands:
+            - tapOn: "Not now"
 - extendedWaitUntil:
-    notVisible: "Sign in to your collection"
+    visible:
+      id: "root_signed_in"
     timeout: 30000

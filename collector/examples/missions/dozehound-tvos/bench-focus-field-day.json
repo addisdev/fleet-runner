@@ -1,10 +1,10 @@
 {
-  "id": "bench-play-naptime",
+  "id": "bench-focus-field-day",
   "app": "dozehound-tvos",
-  "title": "Play Naptime",
+  "title": "Point at an episode",
   "persona": "A careful viewer with a Siri Remote who does exactly what they set out to do and nothing else.",
-  "goal": "Start the Naptime channel playing.",
-  "success": "Naptime is playing",
+  "goal": "Move the highlight to the Field Day episode without starting it.",
+  "success": "the Field Day episode is highlighted",
   "budget": {
     "steps": 8,
     "minutes": 6
@@ -16,11 +16,9 @@
     "-uiTestStubCatalog"
   ],
   "check": {
-    "text": [
-      "Sleeping dogs, playing"
-    ]
+    "focused_label": "Field Day"
   },
   "screens": [
-    "player"
+    "home"
   ]
 }

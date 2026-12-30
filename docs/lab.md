@@ -56,8 +56,8 @@ Both shelf phones moved to ultra's USB on 2026-10-28, each **reserved**:
 
 | Phone | Serial | Reservation | Used by |
 |---|---|---|---|
-| Galaxy S9 (SM-G960U1) | `444f4b3854573398` | `growth-instagram` | Taylab Social's growth phone (GreenFolio's accounts; `addisdev/taylab-social` `phone/`). Nothing else may touch it |
-| Galaxy S8+ (SM-G955U1, Android 9) | `988a1b3541354f565a` | `nightly-phone` | `nightly-fleet-ui-smoke` and `nightly-bug-garden-regressions`, moved here from fleet-host (their flows copied to ultra `~/fleet-flows/{fleetrunner,bug-garden}`) |
+| Galaxy S9 (SM-G960U1) | `<S9 serial>` | `growth-instagram` | Taylab Social's growth phone (GreenFolio's accounts; `addisdev/taylab-social` `phone/`). Nothing else may touch it |
+| Galaxy S8+ (SM-G955U1, Android 9) | `<S8+ serial>` | `nightly-phone` | `nightly-fleet-ui-smoke` and `nightly-bug-garden-regressions`, moved here from fleet-host (their flows copied to ultra `~/fleet-flows/{fleetrunner,bug-garden}`) |
 
 **The phones swapped roles on 2026-10-29.** The S9 was factory reset by mistake, so it became the growth phone
 (a clean device is what growth needs) and the S8+ took the nightlies (it already carries the Fleet Runner and
@@ -84,9 +84,9 @@ executor, beside the brain and never inside it:
   could land on it.
 - Proof 2026-10-28: `s9-proof-ui-smoke-214023` passed on the S9 in 60 s through
   `ultra-phone`, and the executor logged "leaving out 1 reserved device(s):
-  988a1b3541354f565a (reserved for growth-instagram)".
+  <S8+ serial> (reserved for growth-instagram)".
 - **It is also ultra's web executor (since 2026-11-08, v0.9.3)**, for web jobs
-  that must sign in. The password stays off fleet-host, which is Liz's managed
+  that must sign in. The password stays off fleet-host, which is somebody else's managed
   Mac. The Aliquant nightlies stay pinned to fleet-host, whose baselines they
   diff against. Settings in its config `env`: `FLEET_WEB=1`,
   `FLEET_PLAYWRIGHT_DIR=~/fleet-web/current/collector` and
@@ -126,7 +126,7 @@ install Chromium or Firefox on macOS 12, so fleet-host drives the Google Chrome
 already on it (`FLEET_CHROMIUM_CHANNEL=chrome`), from the Playwright install in
 `~/fleet-collector` (`FLEET_PLAYWRIGHT_DIR`). That covers the `chromium` and
 `mobile-chrome` projects. Firefox, WebKit and mobile Safari need a Mac on a newer
-macOS and currently run nowhere. fleet-host is also Liz's machine — it serves the
+macOS and currently run nowhere. fleet-host is also somebody else's machine — it serves the
 Pinterest dashboard on 8787 behind a Cloudflare tunnel — and it is
 enterprise-managed (SentinelOne, Jamf, GlobalProtect), which is one more reason
 it drives a browser that was already there rather than downloading new ones.
@@ -304,7 +304,7 @@ Six enabled. All times local to the brain (ultra, America/New_York; fleet-host w
 | `nightly-synthetic-shelf` | 02:00 | fanout, pool `machines` | A machine's throughput moved, or an agent is not claiming. This is the comparison table |
 | `nightly-self-check` | 02:15 | fanout, pool `machines` | Disk, clock drift, a tool that vanished, or the agent is not supervised |
 | `nightly-fleet-ui-smoke` | 02:30 | `ultra-phone`, the S8+ (`nightly-phone`) since 2026-10-29 (the S9 on 10-28, fleet-host before) | **Red since 2026-08-21.** From 09-16 to early October it was `no targets attached`. The S8+ then had a PIN (WB-195). Green again 2026-10-28 on the S9 (`s9-proof-ui-smoke-214023`, 60 s). From 0.9.1 the executor wakes a phone and swipes its lock screen away, and a PIN makes the run `skipped` with that reason instead |
-| `nightly-bug-garden-regressions` | 02:45 | `ultra-phone`, the S8+ (`nightly-phone`) since 2026-10-29 (the S9 on 10-28, fleet-host before) | Bug garden's smoke flow, then every bug-garden finding marked real and then fixed, replayed as a regression test. The garden's defects are planted, so finding #18 (BG-01, marked fixed on purpose) comes back every night and reopens: that is the run working. Runs on the S9 since 2026-10-28. Proved once on ultra's emulator on 2026-10-18 (`bg-regression-proof-1`) |
+| `nightly-bug-garden-regressions` | Sundays 02:45 (`45 2 * * 0`, since 2026-12-26; nightly before) | `ultra-phone`, the S8+ (`nightly-phone`) since 2026-10-29 (the S9 on 10-28, fleet-host before) | Bug garden's smoke flow, then every bug-garden finding marked real and then fixed, replayed as a regression test. The garden's defects are planted, so finding #18 (BG-01, marked fixed on purpose) comes back every run and reopens: that is the run working. Runs on the S9 since 2026-10-28. Proved once on ultra's emulator on 2026-10-18 (`bg-regression-proof-1`) |
 | `nightly-aliquant-shots` | 04:15 | `fleet-host`, `chromium` and `mobile-chrome` | Green. The baseline was re-accepted on 2026-09-22 from fleet-host's own captures, after Aliquant's sign-in page gained a "Forgot password?" link; the old one had diverged 2.7% on desktop and 6.1% on mobile since 09-10. The `webkit` and `mobile-safari` baselines are still the August ones, because nothing runs those projects now |
 | `nightly-tvloop-hardware` | 05:00 | `fleet-host`, the Roku, exclusive | tvloop's doctor, install, contract tests and flow replay. `skipped:` until the Roku password is in fleet-host's Keychain (status `skipped` from 0.9). Red from doctor means the Roku is asleep, off the network, or out of developer mode |
 
@@ -377,9 +377,10 @@ there is an SSH tunnel to the mini, nothing to do with the fleet.
 
 ### A device has gone offline
 
-Only **named** devices raise `device-offline`, so a name is how you say "I care
-about this one". Everything on the shelf gets one. If a device you care about is
-silent and no alert arrived, it probably has no name.
+Only **named** or **reserved** devices raise `device-offline`, so a name is how
+you say "I care about this one". Everything on the shelf gets one. If a device
+you care about is silent and no alert arrived, it probably has neither. A
+factory reset can leave a phone with no name, so check after one.
 
 ### Restoring from a backup
 

@@ -1,0 +1,13 @@
+{
+  "id": "aliquant-leaving-the-example",
+  "app": "aliquant-android",
+  "title": "Now with my own money",
+  "persona": "Someone who liked the example and wants to start with their own numbers, on a phone with a bad connection, typing carelessly.",
+  "goal": "In the example, open Settings and read what is there. Choose Use my own numbers and read what the app asks for, then find the way to sign in to an account you already have. Try the sign-in form badly: empty fields, then an email with no @. Open Forgot password and ask for a link for nobody@example.com. Go back to the first screen.",
+  "success": "Every bad attempt, and the request the app could not send, got a clear message in plain words, and the app ended on a screen it can go on from.",
+  "budget": { "steps": 45, "minutes": 25 },
+  "surfaces": ["touch"],
+  "screens": ["SettingsScreen", "SignUpScreen", "SignInScreen", "PasswordResetScreen", "WelcomeScreen"],
+  "setup_flow": "aliquant-android/enter-example.yaml",
+  "block": ["\\bcontinue with google\\b", "\\bpasskey\\b", "\\bconnect a bank\\b", "\\bshare\\b", "\\breport a problem\\b", "\\bfeedback\\b"]
+}

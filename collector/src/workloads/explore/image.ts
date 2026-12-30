@@ -123,9 +123,10 @@ export function hamming(a: string, b: string): number {
  * Measured on a 64-pixel-wide thumbnail with the top and bottom 6% cut off,
  * because the status and navigation bars are drawn by the system and are not
  * blank when the app is. A standard deviation of luminance under 3 (of 255) is
- * a screen nobody could read anything on.
+ * a screen nobody could read anything on. `black` is a blank screen that is dark:
+ * what a video player with nothing to play shows.
  */
-export function isBlank(png: Buffer): { blank: boolean; stddev: number } {
+export function isBlank(png: Buffer): { blank: boolean; stddev: number; black: boolean } {
   const src = decodePng(png);
   const w = 64, h = Math.max(8, Math.round((64 * src.height) / src.width));
   const t = boxResize(src, w, h);
@@ -139,7 +140,7 @@ export function isBlank(png: Buffer): { blank: boolean; stddev: number } {
   }
   const mean = sum / n;
   const stddev = Math.sqrt(Math.max(0, sq / n - mean * mean));
-  return { blank: stddev < 3, stddev: Math.round(stddev * 10) / 10 };
+  return { blank: stddev < 3, black: stddev < 3 && mean < 24, stddev: Math.round(stddev * 10) / 10 };
 }
 
 /**

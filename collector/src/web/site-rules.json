@@ -1,0 +1,70 @@
+{
+  "_comment": "What web-audit judges a site by: one file, so every site is judged the same way. A `must` finding fails the run; a `should` finding is recorded and does not. `index_only` checks stay quiet on a site declared `indexable: false` and on a page that asks not to be indexed. The crawler lists are read only for a site whose audit.json sets `ai_crawlers: true`; the names come from each vendor's own crawler page.",
+  "version": 1,
+  "limits": {
+    "title_min": 30,
+    "title_max": 65,
+    "description_min": 70,
+    "description_max": 165,
+    "h1": 1,
+    "redirect_hops": 1,
+    "small_text_px": 12,
+    "small_text_pct": 60,
+    "tap_target_px": 24,
+    "llms_addresses": 100
+  },
+  "skip_paths": ["^/cdn-cgi/"],
+  "checks": {
+    "load": { "level": "must", "what": "the page loads" },
+    "status": { "level": "must", "what": "the page answers below HTTP 400" },
+    "redirects": { "level": "should", "what": "at most one redirect, and none that leaves the site" },
+    "render": { "level": "must", "what": "the rendered page has text" },
+    "title": { "level": "must", "what": "the page has a title" },
+    "title-length": { "level": "should", "index_only": true, "what": "the title is 30 to 65 characters" },
+    "description": { "level": "should", "index_only": true, "what": "the page has a meta description" },
+    "description-length": { "level": "should", "index_only": true, "what": "the description is 70 to 165 characters" },
+    "canonical": { "level": "should", "index_only": true, "what": "the page has a canonical link" },
+    "canonical-origin": { "level": "must", "index_only": true, "what": "the canonical link points at this site" },
+    "headings": { "level": "should", "what": "the page has exactly one h1" },
+    "structured-data": { "level": "must", "what": "every JSON-LD block parses" },
+    "open-graph": { "level": "should", "index_only": true, "what": "og:title, og:description and og:image are present" },
+    "open-graph-image": { "level": "must", "index_only": true, "what": "og:image answers with an image" },
+    "image-alt": { "level": "should", "what": "every image has an alt attribute (empty is fine: it says the image is decoration)" },
+    "duplicate-title": { "level": "should", "index_only": true, "what": "no two pages share a title" },
+    "duplicate-description": { "level": "should", "index_only": true, "what": "no two pages share a description" },
+    "broken-link": { "level": "must", "what": "no page links to a page of this site that answers HTTP 400 or above" },
+    "external-link": { "level": "should", "what": "links to other sites answer" },
+    "sitemap": { "level": "should", "index_only": true, "what": "there is a sitemap that can be read" },
+    "sitemap-entry": { "level": "must", "index_only": true, "what": "every sitemap address is on this site and answers" },
+    "sitemap-noindex": { "level": "must", "what": "no page in the sitemap asks not to be indexed" },
+    "sitemap-lastmod": { "level": "should", "index_only": true, "what": "every sitemap entry has a lastmod date" },
+    "sitemap-coverage": { "level": "should", "index_only": true, "what": "every indexable page the crawl found is in the sitemap" },
+    "robots": { "level": "should", "index_only": true, "what": "there is a robots.txt" },
+    "robots-blocked": { "level": "must", "index_only": true, "what": "robots.txt does not shut every crawler out" },
+    "robots-open": { "level": "should", "what": "a site declared non-indexable is closed in robots.txt" },
+    "robots-ai-search": { "level": "must", "index_only": true, "what": "robots.txt lets search and AI search crawlers in" },
+    "robots-ai-training": { "level": "should", "index_only": true, "what": "robots.txt keeps AI training crawlers out" },
+    "llms": { "level": "should", "index_only": true, "what": "there is an llms.txt" },
+    "llms-link": { "level": "must", "index_only": true, "what": "every address of this site in llms.txt answers" },
+    "llms-external": { "level": "should", "index_only": true, "what": "every address of another site in llms.txt exists" },
+    "coverage": { "level": "should", "what": "the crawl reached everything it found" },
+    "mobile-load": { "level": "should", "what": "the page loads under a phone profile" },
+    "mobile-viewport": { "level": "must", "what": "the page has a viewport meta" },
+    "mobile-overflow": { "level": "must", "what": "the page does not scroll sideways on a phone" },
+    "mobile-text": { "level": "should", "what": "most text is 12 px or larger on a phone" },
+    "mobile-tap-targets": { "level": "should", "what": "tap targets are 24 px or larger" }
+  },
+  "crawlers": {
+    "search": [
+      "Googlebot", "bingbot", "Applebot", "DuckDuckBot", "OAI-SearchBot", "ChatGPT-User",
+      "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "DuckAssistBot",
+      "MistralAI-Index", "MistralAI-User", "Amzn-SearchBot", "Amzn-User", "Meta-WebIndexer",
+      "meta-externalfetcher"
+    ],
+    "training": [
+      "GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "__usage_ai-training",
+      "meta-externalagent", "Amazonbot", "MistralAI-Training", "CCBot", "Bytespider",
+      "anthropic-ai", "Claude-Web", "cohere-ai", "Diffbot"
+    ]
+  }
+}

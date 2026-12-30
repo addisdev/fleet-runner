@@ -79,7 +79,7 @@ export function runSkipChecks(check: Check) {
  */
 const IG_SKIP_REPORT = `<?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="444f4b3854573398" tests="1" failures="1" time="41.2">
+  <testsuite name="Test Suite" device="0123456789abcdef" tests="1" failures="1" time="41.2">
     <testcase id="growth-instagram-x-04-follow" name="growth-instagram-x-04-follow" classname="growth-instagram-x-04-follow" status="ERROR">
       <failure>Assertion is false: &quot;IGSKIP:already-following&quot; is visible</failure>
     </testcase>
