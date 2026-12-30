@@ -1,6 +1,6 @@
 {
   "url": "https://homelake.app/",
-  "user_agent": "TaylabReach/1.0 (+https://taylab.tech)",
+  "user_agent": "TaylabReach/1.0 (+https://taylab.tech/bot)",
   "delay_ms": 5000,
   "ai_crawlers": true,
   "indexable": true,

@@ -1,7 +1,7 @@
 {
   "_comment": "The public site. The signed-in app, my.aliquant.app, is ../../aliquant and is not for search engines.",
   "url": "https://aliquant.app/",
-  "user_agent": "TaylabReach/1.0 (+https://taylab.tech)",
+  "user_agent": "TaylabReach/1.0 (+https://taylab.tech/bot)",
   "delay_ms": 5000,
   "ai_crawlers": true,
   "indexable": true,
