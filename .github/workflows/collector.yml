@@ -33,6 +33,7 @@ jobs:
     # repositories.
     name: ${{ matrix.os }} · node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       # Both versions report, so a failure on one does not hide the other.
       fail-fast: false

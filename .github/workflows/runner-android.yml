@@ -12,6 +12,7 @@ defaults:
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       # Deliberately without submodules. -Pfleet.skipNative drops the native
