@@ -102,7 +102,7 @@ Disallow: /
     const url = new URL(spec.url!);
     check(`${s}: indexable, named, paced, and judged by the crawler rule`,
       url.protocol === "https:" && url.hostname === s && spec.indexable === true && spec.ai_crawlers === true
-      && /^TaylabReach\/\S+ \(\+https:\/\/taylab\.tech\)$/.test(spec.user_agent ?? "") && spec.delay_ms! >= 5000
+      && /^TaylabReach\/\S+ \(\+https:\/\/taylab\.tech\/bot\)$/.test(spec.user_agent ?? "") && spec.delay_ms! >= 5000
       && !(spec.exclude ?? []).some((p) => new RegExp(p).test(url.pathname)));
     const problems = specProblems({ job_id: `check-${s}`, ...schedules[`weekly-site-audit-${s}`].template });
     check(`${s}: the scheduled job is one the collector takes`, problems.length === 0, JSON.stringify(problems));
