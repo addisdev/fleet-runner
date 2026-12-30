@@ -67,9 +67,23 @@ const PROXYABLE = [
   "schedules",
 ];
 
-function proxyable(rest: string): boolean {
-  const head = rest.split("?")[0].split("/")[0];
-  return PROXYABLE.includes(head);
+/**
+ * The address on a peer that `/api/<rest>` means, or null when it is not on the list.
+ *
+ * Judged on the address `fetch` would really ask for, not on the text of `rest`: the URL parser resolves `..`, `%2e%2e`
+ * and `\`, so `overview/../../x` starts with an allowed word and ends somewhere else.
+ */
+export function peerTarget(base: string, rest: string, query = ""): URL | null {
+  let api: URL;
+  let url: URL;
+  try {
+    api = new URL(`${base}/api/`);
+    url = new URL(`${base}/api/${rest}${query}`);
+  } catch {
+    return null;
+  }
+  if (url.origin !== api.origin || !url.pathname.startsWith(api.pathname)) return null;
+  return PROXYABLE.includes(url.pathname.slice(api.pathname.length).split("/")[0]) ? url : null;
 }
 
 export type PeerStatus = {
@@ -163,7 +177,7 @@ export function registerPeers(app: FastifyInstance) {
   app.get("/api/peers/:id/*", async (req, reply) => {
     const { id } = req.params as { id: string };
     const rest = (req.params as { "*": string })["*"];
-    if (!proxyable(rest)) {
+    if (!peerTarget("http://peer", rest)) {
       return reply.code(403).send({ error: `not proxyable: /api/${rest}` });
     }
 
@@ -175,8 +189,10 @@ export function registerPeers(app: FastifyInstance) {
     if (!peer.reachable) return reply.code(502).send({ error: `peer ${peer.url} is unreachable: ${peer.error}` });
 
     const query = req.raw.url?.includes("?") ? req.raw.url.slice(req.raw.url.indexOf("?")) : "";
+    const target = peerTarget(peer.url, rest, query);
+    if (!target) return reply.code(403).send({ error: `not proxyable: /api/${rest}` });
     try {
-      const res = await fetch(`${peer.url}/api/${rest}${query}`, {
+      const res = await fetch(target, {
         signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
         headers: peerHeaders(peer.url),
       });

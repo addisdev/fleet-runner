@@ -21,6 +21,8 @@ import { runConfigChecks } from "../src/config.test.js";
 import { runDbChecks } from "../src/db.test.js";
 import { runAlertChecks } from "../src/alerts.test.js";
 import { runSkipChecks } from "../src/skip.test.js";
+import { runPeerProxyChecks } from "../src/api/peers.test.js";
+import { runNetworkShapeChecks } from "../src/network-shape.test.js";
 import { runReservationChecks } from "../src/reserved.test.js";
 import { runReasonChecks } from "../src/result-reason.test.js";
 import { runWebSigninChecks } from "../src/web-signin.test.js";
@@ -3066,6 +3068,8 @@ runAlertChecks(check);
 // Honest green: how a job closes (done, failed, skipped), every failure saying
 // why, and the registry keeping to real things.
 runSkipChecks(check);
+runPeerProxyChecks(check);
+runNetworkShapeChecks(check);
 await runReservationChecks(check);
 await runReasonChecks(check);
 // Web sign-in: the manifest and the job agree before a browser launches.

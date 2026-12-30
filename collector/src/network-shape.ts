@@ -302,6 +302,9 @@ async function hostShapingUnavailable(): Promise<string | null> {
   return null;
 }
 
+/** A DNS name or an IPv4 address, nothing else. */
+const HOST_NAME = /^[a-z0-9_]([a-z0-9._-]{0,251}[a-z0-9])?\.?$/i;
+
 /**
  * What to shape, as a pf destination clause.
  *
@@ -312,7 +315,7 @@ async function hostShapingUnavailable(): Promise<string | null> {
  * measure. So shaping is only ever applied to a named destination -- the URL
  * the job is testing, or `params.network_to` -- and refuses without one.
  */
-function shapeScope(job: ShapeJob): { clause: string[]; label: string } {
+export function shapeScope(job: ShapeJob): { clause: string[]; label: string } {
   const to = (job.params?.network_to as string | undefined) ?? job.targets?.url;
   if (!to) {
     throw new Error(
@@ -331,6 +334,10 @@ function shapeScope(job: ShapeJob): { clause: string[]; label: string } {
     if (!m) throw new Error(`params.network_to is not a host or URL: ${to}`);
     host = m[1];
     port = m[2];
+  }
+  // It becomes part of a packet-filter rule loaded as root, and a URL's host may hold characters no host name has.
+  if (!HOST_NAME.test(host)) {
+    throw new Error(`params.network_to or targets.url has no plain host name or IPv4 address: ${JSON.stringify(host)}`);
   }
   return {
     clause: port ? ["to", host, "port", port] : ["to", host],
@@ -373,7 +380,10 @@ async function hostShape(t: ShapeTarget, job: ShapeJob, kind: "3g" | "lossy") {
   const rules =
     `dummynet out proto tcp ${scope.clause.join(" ")} pipe ${pipe}\n` +
     `dummynet in proto tcp from ${scope.label.split(":")[0]} pipe ${pipe}\n`;
-  await exec("sh", ["-c", `printf %s ${JSON.stringify(rules)} | sudo -n pfctl -a ${PF_ANCHOR} -f -`], { timeout: 20_000 });
+  const load = exec("sudo", ["-n", "pfctl", "-a", PF_ANCHOR, "-f", "-"], { timeout: 20_000 });
+  load.child.stdin?.on("error", () => {}); // a sudo that refuses closes it first; `load` then says why
+  load.child.stdin?.end(rules); // straight to pfctl: no shell ever reads them
+  await load;
   if (!pfEnabled) await exec("sudo", ["-n", "pfctl", "-E"], { timeout: 15_000 });
 
   // Verify, because every command above exits 0 on a machine where none of it

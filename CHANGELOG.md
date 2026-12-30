@@ -16,6 +16,11 @@ a CI job fails when they disagree.
 
 ## [Unreleased]
 
+### Security
+
+- **collector**: the peer proxy checks its allow list against the resolved address.
+- **executor**: the `3g` and `lossy` network profiles hand their rules to `pfctl` directly and accept only a plain host name or IPv4 address in `network_to` and `targets.url`.
+
 ### Fixed
 
 - **Google Play over an app right after its update is not the app leaving.** Seconds after an update Play's own page can come back over an app that had already opened, and the tester build check failed the build for it. The check now keeps that picture, opens the app again and presses the tab once more. The second time it is a failure.
