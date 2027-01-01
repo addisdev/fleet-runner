@@ -733,7 +733,7 @@ A real browser rather than `fetch`, because these are single-page apps and
 `fetch` would bless a blank body.
 
 **The rules are one file**,
-[`collector/src/web/site-rules.json`](https://github.com/addisdev/fleet-runner/blob/develop/collector/src/web/site-rules.json):
+[`collector/src/web/site-rules.json`](https://github.com/taylab-studio/fleet-runner/blob/develop/collector/src/web/site-rules.json):
 every limit (a title is 30 to 65 characters, a description 70 to 165), every
 check, and whether it is a `must`, which fails the run, or a `should`, which is
 recorded and does not. No site can loosen them for itself.
@@ -768,7 +768,7 @@ gives each a weekly crawl, switched off until somebody turns it on.
 **Artifacts:** `<job_id>-audit-report.json`, page by page for a person, and
 `<job_id>-site-audit.json`, the findings as rows for a table. The second one's
 shape is
-[`site-audit.schema.json`](https://github.com/addisdev/fleet-runner/blob/develop/collector/schemas/site-audit.schema.json)
+[`site-audit.schema.json`](https://github.com/taylab-studio/fleet-runner/blob/develop/collector/schemas/site-audit.schema.json)
 and does not change under a program that loads it:
 
 ```json

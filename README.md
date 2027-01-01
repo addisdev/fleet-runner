@@ -1,9 +1,9 @@
 # Fleet Runner
 
-[![CI](https://github.com/addisdev/fleet-runner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/addisdev/fleet-runner/actions/workflows/ci.yml)
-[![Docs](https://github.com/addisdev/fleet-runner/actions/workflows/docs.yml/badge.svg?branch=main)](https://fleet.taylab.tech/)
-[![Release](https://img.shields.io/github/v/release/addisdev/fleet-runner?style=flat&color=555555)](https://github.com/addisdev/fleet-runner/releases)
-[![License](https://img.shields.io/github/license/addisdev/fleet-runner?style=flat&color=555555)](LICENSE)
+[![CI](https://github.com/taylab-studio/fleet-runner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/taylab-studio/fleet-runner/actions/workflows/ci.yml)
+[![Docs](https://github.com/taylab-studio/fleet-runner/actions/workflows/docs.yml/badge.svg?branch=main)](https://fleet.taylab.tech/)
+[![Release](https://img.shields.io/github/v/release/taylab-studio/fleet-runner?style=flat&color=555555)](https://github.com/taylab-studio/fleet-runner/releases)
+[![License](https://img.shields.io/github/license/taylab-studio/fleet-runner?style=flat&color=555555)](LICENSE)
 
 ![Fleet Runner: a shelf of old phones, turned into a device lab you can send work to](docs/img/banner.png)
 
@@ -22,7 +22,7 @@ Built to answer a question I could not otherwise answer: **would on-device
 machine learning actually be good enough to ship in my apps, and on which
 hardware?** It turned out to be yes, and the fleet is how I know.
 
-Running this for a team? [Tell me what you need](https://github.com/addisdev/fleet-runner/issues/new?template=team-use.yml).
+Running this for a team? [Tell me what you need](https://github.com/taylab-studio/fleet-runner/issues/new?template=team-use.yml).
 
 ## At a glance
 
@@ -61,7 +61,7 @@ both supervised. No configuration file to write, no broker, no cloud service.
 `fleet doctor` says what the machine can and cannot run, and why not.
 
 ```
-curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.sh | sh
 ```
 
 > The installer verifies the download against the release's `SHASUMS256.txt` and

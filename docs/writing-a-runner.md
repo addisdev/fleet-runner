@@ -2,7 +2,7 @@
 
 An agent is a loop around five HTTP calls. This page is about the decisions that
 make one *good*, using
-[`runner-machine/`](https://github.com/addisdev/fleet-runner/tree/main/runner-machine)
+[`runner-machine/`](https://github.com/taylab-studio/fleet-runner/tree/main/runner-machine)
 as the worked example — it is the smallest of the three, it is plain TypeScript,
 and it runs on the machine you are reading this on.
 
@@ -177,7 +177,7 @@ job becomes enqueueable the moment your agent checks in.
 Two things to do alongside it:
 
 - **Add any new metric names to
-  [`result.schema.json`](https://github.com/addisdev/fleet-runner/blob/main/collector/schemas/result.schema.json)
+  [`result.schema.json`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/schemas/result.schema.json)
   in the same change.** A metric outside the schema is stored but unqueryable,
   and this project has already lost one report's numbers that way.
 - **Say what it refuses.** The workload pages in these docs each end with what

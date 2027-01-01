@@ -157,7 +157,7 @@ this is the first rule rather than a nice sentiment.
   broken link fails CI.
 - Add a `CHANGELOG.md` entry under `## [Unreleased]` for anything user-visible,
   ending with a link to the pull request
-  (`([#86](https://github.com/addisdev/fleet-runner/pull/86))`) once it has a
+  (`([#86](https://github.com/taylab-studio/fleet-runner/pull/86))`) once it has a
   number. A pull request nobody using Fleet Runner would notice — CI plumbing,
   a typo — gets the `no-changelog` label instead. The release check below holds
   both to it.

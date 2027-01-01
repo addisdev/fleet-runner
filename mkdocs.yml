@@ -1,8 +1,8 @@
 site_name: Fleet Runner
 site_description: A shelf of old phones, turned into a device lab you can send work to.
 site_url: https://fleet.taylab.tech/
-repo_url: https://github.com/addisdev/fleet-runner
-repo_name: addisdev/fleet-runner
+repo_url: https://github.com/taylab-studio/fleet-runner
+repo_name: taylab-studio/fleet-runner
 edit_uri: edit/develop/docs/
 copyright: MIT licensed
 

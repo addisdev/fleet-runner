@@ -30,7 +30,7 @@ deploy/install-agent.sh com.addisdev.fleet-collector.plist --print   # dry run
 ```
 
 The files in
-[`collector/deploy/`](https://github.com/addisdev/fleet-runner/tree/main/collector/deploy)
+[`collector/deploy/`](https://github.com/taylab-studio/fleet-runner/tree/main/collector/deploy)
 carry `__PLACEHOLDER__` paths rather than anyone's home directory. launchd
 cannot expand `~`, does not read your login `PATH`, and does not complain about
 a path that does not exist -- an agent with someone else's home directory in it
@@ -120,7 +120,7 @@ in [networking](networking.md#macos-gates-local-network-access-and-launchd-canno
 
 ??? note "The menu-bar app is a bet on this, and it does nothing for you here"
 
-    [`desktop/`](https://github.com/addisdev/fleet-runner/tree/main/desktop) is a
+    [`desktop/`](https://github.com/taylab-studio/fleet-runner/tree/main/desktop) is a
     Tauri menu-bar app whose whole reason for existing is that **an app bundle
     can ask for local-network access** where a launchd agent cannot. If that
     works, the tunnel stops being load-bearing on a machine somebody uses.

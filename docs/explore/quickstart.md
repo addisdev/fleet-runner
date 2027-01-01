@@ -46,7 +46,7 @@ On a Mac shared through Load Warden, ask for room first
 
 ## 3. The bug garden
 
-[`bug-garden/`](https://github.com/addisdev/fleet-runner/blob/main/bug-garden/README.md)
+[`bug-garden/`](https://github.com/taylab-studio/fleet-runner/blob/main/bug-garden/README.md)
 is a small Android app, "Sprout", with 20 known defects planted in it. It is
 the fixture every model is scored on.
 

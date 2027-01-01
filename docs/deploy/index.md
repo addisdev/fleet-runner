@@ -307,7 +307,7 @@ data back on for a device deliberately kept off a metered SIM costs real money.
 ## Schedules
 
 Nightly and weekly runs live in
-[`scripts/seed-schedules.ts`](https://github.com/addisdev/fleet-runner/blob/main/collector/scripts/seed-schedules.ts),
+[`scripts/seed-schedules.ts`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/scripts/seed-schedules.ts),
 not only in the database. `npm run seed:schedules` upserts them; it is
 idempotent and preserves the on/off state of anything already there, so
 re-running can never quietly switch off a run somebody turned on. **New

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fleet Runner's installer for macOS and Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.sh | sh
 #   FLEET_VERSION=0.5.0 sh install.sh     # a specific release rather than the latest
 #   FLEET_INSTALL_DIR=/opt/fleet sh install.sh
 #
@@ -41,7 +41,7 @@
 
 set -eu
 
-REPO="addisdev/fleet-runner"
+REPO="taylab-studio/fleet-runner"
 RELEASES="https://github.com/${REPO}/releases"
 
 die() {
