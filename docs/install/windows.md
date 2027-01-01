@@ -1,7 +1,7 @@
 # Install on Windows
 
 ```powershell
-irm https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.ps1 | iex
 ```
 
 !!! danger "Two separate things are untested here, and the second one matters more"
@@ -26,7 +26,7 @@ irm https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.ps1 | i
 
     Everything below is written from the source. Treat it as a plan, not a
     procedure, and please [send a device
-    report](https://github.com/addisdev/fleet-runner/issues) if you run it.
+    report](https://github.com/taylab-studio/fleet-runner/issues) if you run it.
 
 **You need Node 22.13 or newer on `PATH`.** The release carries no runtime.
 `winget install OpenJS.NodeJS.LTS`, nvm-windows, or nodejs.org -- all fine. An
@@ -60,7 +60,7 @@ something behind it. It has no archive to download and no `PATH` registry entry
 to write, so there is less of it to be wrong.
 
 ```powershell
-git clone https://github.com/addisdev/fleet-runner
+git clone https://github.com/taylab-studio/fleet-runner
 cd fleet-runner
 
 npm --prefix collector install

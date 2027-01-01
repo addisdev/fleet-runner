@@ -170,6 +170,6 @@ export function resourceMetadata(resource: string, config: OAuthConfig) {
     scopes_supported: [config.scopes.read, config.scopes.run],
     bearer_methods_supported: ["header"],
     resource_name: "Fleet Runner device lab",
-    resource_documentation: "https://addisdev.github.io/fleet-runner/agents/",
+    resource_documentation: "https://fleet.taylab.tech/agents/",
   };
 }

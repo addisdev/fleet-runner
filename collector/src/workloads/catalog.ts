@@ -81,7 +81,7 @@ export type CatalogEntry = {
   dangerous?: boolean;
 };
 
-const DOCS = "https://addisdev.github.io/fleet-runner/workloads";
+const DOCS = "https://fleet.taylab.tech/workloads";
 
 type Manifest = { name: string; executor: "host" | "device"; description: string; params: object; example: object };
 

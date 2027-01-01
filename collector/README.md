@@ -106,9 +106,9 @@ workloads`) lists them with their params and an example spec, plus anything a
 registered agent declares that the collector does not know.
 
 Full reference, including every parameter and the failure modes worth
-knowing: **[the documentation](https://addisdev.github.io/fleet-runner/)**.
-Start at [Concepts](https://addisdev.github.io/fleet-runner/concepts/) for how
-the queue thinks, or [Workloads](https://addisdev.github.io/fleet-runner/workloads/)
+knowing: **[the documentation](https://fleet.taylab.tech/)**.
+Start at [Concepts](https://fleet.taylab.tech/concepts/) for how
+the queue thinks, or [Workloads](https://fleet.taylab.tech/workloads/)
 for what it can be asked to do.
 
 ## Control API
@@ -119,7 +119,7 @@ results and artifacts. `GET /api/v1/openapi.json` describes it, and
 `GET /metrics` serves the fleet in Prometheus text format. The older
 unversioned routes still work and answer with a `Deprecation` header. Runners
 speak the separate runner protocol. See
-[the HTTP API](https://addisdev.github.io/fleet-runner/api/).
+[the HTTP API](https://fleet.taylab.tech/api/).
 
 ## Status and threat model
 
@@ -138,7 +138,7 @@ open so `curl` and CI keep working.
 Scoped bearer tokens are opt-in: `FLEET_AUTH=tokens` requires one on the
 control API, and `FLEET_AUTH_PROTOCOL=token` also on the runner protocol, for
 fleets whose runners can send one (the phone, TV and browser runners cannot).
-See [Authentication](https://addisdev.github.io/fleet-runner/deploy/auth/).
+See [Authentication](https://fleet.taylab.tech/deploy/auth/).
 With tokens on, still serve the collector over TLS or keep it on a private
 network: tokens are bearer secrets with no proof of possession, and unless
 `FLEET_AUTH_PROTOCOL=token` is set the runner protocol answers anyone who can

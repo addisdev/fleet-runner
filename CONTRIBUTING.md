@@ -128,8 +128,8 @@ which from the dashboard looks exactly like a broken workload.
 
 You do not need a collector release. The collector accepts any workload a
 registered agent declares in its capabilities. See [Add a
-workload](https://addisdev.github.io/fleet-runner/integration/add-a-workload/)
-and [Writing a runner](https://addisdev.github.io/fleet-runner/writing-a-runner/).
+workload](https://fleet.taylab.tech/integration/add-a-workload/)
+and [Writing a runner](https://fleet.taylab.tech/writing-a-runner/).
 
 ## The one thing to get right
 
@@ -157,7 +157,7 @@ this is the first rule rather than a nice sentiment.
   broken link fails CI.
 - Add a `CHANGELOG.md` entry under `## [Unreleased]` for anything user-visible,
   ending with a link to the pull request
-  (`([#86](https://github.com/addisdev/fleet-runner/pull/86))`) once it has a
+  (`([#86](https://github.com/taylab-studio/fleet-runner/pull/86))`) once it has a
   number. A pull request nobody using Fleet Runner would notice — CI plumbing,
   a typo — gets the `no-changelog` label instead. The release check below holds
   both to it.

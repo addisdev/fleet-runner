@@ -87,7 +87,7 @@ receiver. Unset — the default — makes the dashboard the only channel.
 
 **A red nightly that reaches nobody is worse than no nightly.** For a desktop
 notification instead of a hosted service,
-[`scripts/alert-receiver.ts`](https://github.com/addisdev/fleet-runner/blob/main/collector/scripts/alert-receiver.ts)
+[`scripts/alert-receiver.ts`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/scripts/alert-receiver.ts)
 is a local webhook target that raises a macOS notification, installed with its
 own LaunchAgent.
 

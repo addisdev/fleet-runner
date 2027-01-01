@@ -70,7 +70,7 @@ without anybody editing a pool.
 ## If your workload needs a new metric
 
 Add it to
-[`result.schema.json`](https://github.com/addisdev/fleet-runner/blob/main/collector/schemas/result.schema.json)
+[`result.schema.json`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/schemas/result.schema.json)
 **in the same change that emits it.**
 
 A metric outside the schema is stored but unqueryable, and this project has

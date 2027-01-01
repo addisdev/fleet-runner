@@ -1,7 +1,7 @@
 # Machine workloads
 
 Claimed by a
-[desktop agent](https://github.com/addisdev/fleet-runner/tree/main/runner-machine)
+[desktop agent](https://github.com/taylab-studio/fleet-runner/tree/main/runner-machine)
 — a laptop or desktop that has joined the fleet. These produce things the rest
 of the fleet consumes, or inspect the fleet itself.
 

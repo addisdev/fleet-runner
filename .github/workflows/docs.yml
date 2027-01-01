@@ -73,12 +73,12 @@ jobs:
             --no-progress
             --max-concurrency 8
             --exclude-path site/history/plan.html
-            --exclude '^https://github\.com/addisdev/fleet-runner/(edit|tree|blob)/'
+            --exclude '^https://github\.com/taylab-studio/fleet-runner/(edit|tree|blob)/'
             --exclude '^https://addisdev\.github\.io/'
             --exclude '^https://fleet\.taylab\.tech/'
             --exclude '^https?://(127\.0\.0\.1|localhost|\[::1\])(:|/|$)'
             --exclude '^https?://[^/]*\.local(:|/|$)'
-            --exclude '^https://github\.com/addisdev/fleet-runner/(compare|releases/tag)/'
+            --exclude '^https://github\.com/(addisdev|taylab-studio)/fleet-runner/(compare|releases/tag)/'
             --accept 200,206,429
             site/**/*.html README.md CHANGELOG.md
           fail: true

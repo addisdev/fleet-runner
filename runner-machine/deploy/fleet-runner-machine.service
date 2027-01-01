@@ -7,7 +7,7 @@
 # reason the collector's LaunchAgent is user-owned: the whole stack should be
 # rebuildable over SSH with nobody at the keyboard and no sudo.
 Description=Fleet Runner machine agent
-Documentation=https://github.com/addisdev/fleet-runner-machine
+Documentation=https://github.com/taylab-studio/fleet-runner/tree/main/runner-machine
 After=network-online.target
 Wants=network-online.target
 
