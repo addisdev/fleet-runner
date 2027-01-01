@@ -913,7 +913,7 @@ pull request that touches them:
   list. [Authentication and the MCP gateway](docs/deploy/auth.md) has the setup.
 - **The dashboard does not use the generated client yet.** It still calls the
   unversioned routes with hand-written types
-  ([#83](https://github.com/addisdev/fleet-runner/issues/83)).
+  ([#83](https://github.com/taylab-studio/fleet-runner/issues/83)).
 
 ### Also in this release
 
