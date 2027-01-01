@@ -87,7 +87,7 @@ alone.
 ## Reporting
 
 Use GitHub's private advisory form:
-**[Report a vulnerability](https://github.com/addisdev/fleet-runner/security/advisories/new)**.
+**[Report a vulnerability](https://github.com/taylab-studio/fleet-runner/security/advisories/new)**.
 
 Please do not open a public issue for something in the in-scope list above.
 

@@ -139,7 +139,7 @@ Two things to know before you read a number off a Roku:
 with brighterscript's `bsc`, which catches syntax errors off the television;
 the firmware's own compiler has never seen it.
 [Roku: the one that has never run](../platforms.md#roku-the-one-that-has-never-run)
-and [`runner-roku/README.md`](https://github.com/addisdev/fleet-runner/tree/main/runner-roku)
+and [`runner-roku/README.md`](https://github.com/taylab-studio/fleet-runner/tree/main/runner-roku)
 are the two places that say exactly which claims are untested.
 
 ## Any browser at all

@@ -28,7 +28,7 @@ that says which ones somebody has watched register is worth something.
 | **Apple TV (tvOS)** | `runner-ios`, `FleetRunnerTV` target | `devicectl` or `simctl` | **builds** — `xcodebuild -scheme FleetRunnerTV` succeeds. No Apple TV has run it. (Exploratory QA drives tvOS 26.5 simulators through FleetDriver, a separate UI-test bundle) |
 | **Vision Pro (visionOS)** | `runner-ios`, `FleetRunnerVision` target | `devicectl` or `simctl` | **no** — the target is written and has never been compiled; the visionOS platform is not installed on the machine it was written on |
 | **Raspberry Pi, Jetson, Steam Deck** | `runner-machine` | `install-agent.sh`, or the Docker image | **no** — but arm64 Linux in CI reports a nearly complete descriptor, so a board should register cleanly. No board has |
-| **Anything with Docker** | `fleet/Dockerfile` | `docker run ghcr.io/addisdev/fleet` | **in CI** — every release publishes linux/amd64 and linux/arm64. CI builds and starts both on every pull request that touches them -- arm64 natively on GitHub's arm64 runner -- and waits for each one's own machine agent to register. No board or NAS has run it |
+| **Anything with Docker** | `fleet/Dockerfile` | `docker run ghcr.io/taylab-studio/fleet` | **in CI** — every release publishes linux/amd64 and linux/arm64. CI builds and starts both on every pull request that touches them -- arm64 natively on GitHub's arm64 runner -- and waits for each one's own machine agent to register. No board or NAS has run it |
 
 ## What Wave 6 added
 
@@ -43,7 +43,7 @@ its Rust on macOS, and `desktop / launch smoke` builds and launches it on
 Ubuntu under a virtual display: its `fleet` sidecar comes up and registers an
 agent, its settings window answers over WebDriver, and SIGTERM stops both. The
 tray, macOS, and the local-network bet it exists for are untested; see
-[its README](https://github.com/addisdev/fleet-runner/tree/main/desktop#status).
+[its README](https://github.com/taylab-studio/fleet-runner/tree/main/desktop#status).
 
 ## Android: one APK, every shape
 
@@ -141,7 +141,7 @@ forever as an offline device nobody can find.
 
 A Roku is the cheapest always-on ARM box in most houses, it is mains-powered,
 and it never moves. On paper it is an ideal shelf device.
-[`runner-roku/`](https://github.com/addisdev/fleet-runner/tree/main/runner-roku)
+[`runner-roku/`](https://github.com/taylab-studio/fleet-runner/tree/main/runner-roku)
 is a SceneGraph channel that speaks the protocol: it registers, long-polls,
 runs the fold, beacons and reports.
 

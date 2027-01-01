@@ -246,9 +246,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # `ghcr.io/addisdev/fleet` is the whole program: fleet/Dockerfile builds
+      # `ghcr.io/taylab-studio/fleet` is the whole program: fleet/Dockerfile builds
       # the same bundle the archives carry and runs it, so `docker run
-      # ghcr.io/addisdev/fleet up --role brain,agent` is a fleet rather than
+      # ghcr.io/taylab-studio/fleet up --role brain,agent` is a fleet rather than
       # only a device that joins one. The agent-only image is still
       # runner-machine/Dockerfile and is not published here.
       #
@@ -269,12 +269,12 @@ jobs:
           set -euo pipefail
           {
             echo "list<<TAGS"
-            echo "ghcr.io/addisdev/fleet:${VERSION}"
+            echo "ghcr.io/taylab-studio/fleet:${VERSION}"
             # `latest` moves only for a real release. A pre-release tag
             # publishes its own version tag and leaves `latest` pointing at the
             # last stable image, which is the same rule the GitHub Release gets.
             if [ "$PRERELEASE" = "false" ]; then
-              echo "ghcr.io/addisdev/fleet:latest"
+              echo "ghcr.io/taylab-studio/fleet:latest"
             fi
             echo "TAGS"
           } >> "$GITHUB_OUTPUT"
@@ -329,11 +329,11 @@ jobs:
 
           macOS and Linux:
 
-              curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.sh | sh
+              curl -fsSL https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.sh | sh
 
           Windows:
 
-              irm https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.ps1 | iex
+              irm https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.ps1 | iex
 
           Both require **Node 22.13 or newer** on PATH -- these archives do not
           carry a runtime -- and both verify their download against

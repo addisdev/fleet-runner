@@ -20,7 +20,7 @@ supervises them, and keeps them alive.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.sh | sh
 ```
 
 Windows is [`install.ps1`](../install.ps1) via `irm ... | iex`. Both need **Node 22.13 or

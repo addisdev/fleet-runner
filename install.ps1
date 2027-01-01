@@ -1,10 +1,10 @@
 # Fleet Runner's installer for Windows.
 #
-#   irm https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.ps1 | iex
 #
 #   $env:FLEET_VERSION = '0.5.0'          # a specific release rather than the latest
 #   $env:FLEET_INSTALL_DIR = 'D:\fleet'   # somewhere other than $env:USERPROFILE\.fleet
-#   irm https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.ps1 | iex
 #
 # Environment variables rather than parameters, because `irm | iex` has nowhere
 # to put an argument -- the script is a string being evaluated, not a command
@@ -36,7 +36,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-$Repo = 'addisdev/fleet-runner'
+$Repo = 'taylab-studio/fleet-runner'
 $Releases = "https://github.com/$Repo/releases"
 
 function Die([string]$Message) {

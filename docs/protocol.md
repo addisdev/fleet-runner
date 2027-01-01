@@ -7,7 +7,7 @@ and TypeScript agents each implement it independently — which is the point.
 Anything that can make an HTTP request can be a fleet device.
 
 The wire version is `"schema": 1`. Both shapes are defined in
-[`collector/schemas/`](https://github.com/addisdev/fleet-runner/tree/main/collector/schemas)
+[`collector/schemas/`](https://github.com/taylab-studio/fleet-runner/tree/main/collector/schemas)
 and those files are the authority; this page is the narrative version.
 
 ## The loop
@@ -266,7 +266,7 @@ shape changed; a runner that already said `skipped:` needs no update.
 ### Metric names are not free-form
 
 `metrics` keys come from
-[`result.schema.json`](https://github.com/addisdev/fleet-runner/blob/main/collector/schemas/result.schema.json).
+[`result.schema.json`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/schemas/result.schema.json).
 Inventing one means it is stored but nothing queries it, which is a specific
 mistake this project has already made: an eval's accuracy once rode in a field
 named `decode_tok_s` because vision had no field of its own, and **no query can

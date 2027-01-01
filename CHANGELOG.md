@@ -19,6 +19,7 @@ a CI job fails when they disagree.
 ### Changed
 
 - **The documentation has its own address, `fleet.taylab.tech`.** Links to the old `addisdev.github.io/fleet-runner` pages are sent on to the same page there.
+- **The repository and the image moved to the `taylab-studio` organization.** The repository is `github.com/taylab-studio/fleet-runner`; old links, clones and the old install command are sent on. The image is `ghcr.io/taylab-studio/fleet` from here on. An image address cannot be sent on: `ghcr.io/addisdev/fleet` stays up at 0.9.10 and gets no new versions, so change that name where you run it.
 
 ### Fixed
 
@@ -921,7 +922,7 @@ pull request that touches them:
   list. [Authentication and the MCP gateway](docs/deploy/auth.md) has the setup.
 - **The dashboard does not use the generated client yet.** It still calls the
   unversioned routes with hand-written types
-  ([#83](https://github.com/addisdev/fleet-runner/issues/83)).
+  ([#83](https://github.com/taylab-studio/fleet-runner/issues/83)).
 
 ### Also in this release
 

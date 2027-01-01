@@ -1,7 +1,7 @@
 # Install on Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.sh | sh
 ```
 
 !!! warning "What has been run on Linux, and what has not"
@@ -46,7 +46,7 @@ and make it yours first -- the script will not escalate to do it for you.
 ## From a checkout
 
 ```bash
-git clone https://github.com/addisdev/fleet-runner
+git clone https://github.com/taylab-studio/fleet-runner
 cd fleet-runner
 
 npm --prefix collector install
