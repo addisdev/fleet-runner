@@ -36,7 +36,7 @@ Two things make it work, and both are traps:
   Homebrew `node`, although `socketfilterfw` reports that path as permitted;
   `/usr/bin/python3` gets through (the Homelab Map's page server on ultra
   relies on the same thing). `com.addisdev.fleet-lan-forward` runs
-  [`collector/deploy/lan-forward.py`](https://github.com/addisdev/fleet-runner/blob/develop/collector/deploy/lan-forward.py),
+  [`collector/deploy/lan-forward.py`](https://github.com/taylab-studio/fleet-runner/blob/develop/collector/deploy/lan-forward.py),
   a byte pipe from `192.168.1.20:8789` to `127.0.0.1:8789`. The script lives
   in `~/.fleet/forward/`, because `install.sh` replaces `~/.fleet/bin` on every
   update. A side effect:
@@ -285,9 +285,9 @@ not answer, the pull tries the tailnet alias `ultra-ts` (any `<host>-ts`;
 `~/fleet-backups/ultra`. It exits 1 only when no route answers.
 
 Fourteen kept on each side. Scripts are
-[`collector/deploy/backup-brain.sh`](https://github.com/addisdev/fleet-runner/blob/main/collector/deploy/backup-brain.sh)
+[`collector/deploy/backup-brain.sh`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/deploy/backup-brain.sh)
 and
-[`pull-brain-backups.sh`](https://github.com/addisdev/fleet-runner/blob/main/collector/deploy/pull-brain-backups.sh).
+[`pull-brain-backups.sh`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/deploy/pull-brain-backups.sh).
 
 Artifacts are **not** backed up: content-addressed, most of a gigabyte, and
 everything worth keeping is referenced by a result row the backup does carry.

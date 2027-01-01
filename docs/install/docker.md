@@ -3,12 +3,12 @@
 ```bash
 docker run -d --restart unless-stopped -p 8788:8788 \
   -v fleet-home:/home/fleet/.fleet \
-  ghcr.io/addisdev/fleet up --role brain,agent
+  ghcr.io/taylab-studio/fleet up --role brain,agent
 ```
 
 !!! note "Run by CI on every pull request, on amd64"
 
-    Every release builds and pushes `ghcr.io/addisdev/fleet` for linux/amd64 and
+    Every release builds and pushes `ghcr.io/taylab-studio/fleet` for linux/amd64 and
     linux/arm64, tagged with the version and `latest`.
 
     `container smoke` in CI builds the same Dockerfile on linux/amd64, starts it
@@ -56,7 +56,7 @@ and the dashboard at <http://127.0.0.1:8788/dash>.
 
 | | What is in it | Use it when |
 |---|---|---|
-| `fleet/Dockerfile` | The whole program: collector, machine agent, host executor, dashboard, browser runner. Published as `ghcr.io/addisdev/fleet` | The container is the fleet, or the fleet and a device. A NAS, a Synology, a Pi |
+| `fleet/Dockerfile` | The whole program: collector, machine agent, host executor, dashboard, browser runner. Published as `ghcr.io/taylab-studio/fleet` | The container is the fleet, or the fleet and a device. A NAS, a Synology, a Pi |
 | `runner-machine/Dockerfile` | The desktop agent and nothing else | The brain is somewhere else and this container is only a device on it |
 
 The agent-only image came first and is still there, but it is not what somebody

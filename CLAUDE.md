@@ -1,4 +1,4 @@
-# fleet-runner (addisdev/fleet-runner)
+# fleet-runner (taylab-studio/fleet-runner)
 
 A shelf of old phones, tablets, TVs, watches and Macs turned into a device lab: a collector (the queue and dashboard), the `fleet` command and MCP server, and runners for each platform. Read `AGENTS.md` for the layout and rules; `CONTRIBUTING.md` for the suites.
 

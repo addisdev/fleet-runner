@@ -2,7 +2,7 @@
 
 One complete job spec per workload. **Every file on this page is included
 verbatim from
-[`collector/examples/jobs/`](https://github.com/addisdev/fleet-runner/tree/main/collector/examples/jobs)
+[`collector/examples/jobs/`](https://github.com/taylab-studio/fleet-runner/tree/main/collector/examples/jobs)
 and validated by `npm test`** (`scripts/check-examples.ts`) with the same
 check `POST /api/v1/jobs`, and so `fleetr run`, makes: the strict job schema,
 which refuses unknown top-level fields, and the workload's params manifest

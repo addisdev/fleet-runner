@@ -86,7 +86,7 @@ curl -X POST http://fleet-host.local:8788/artifacts \
 ## The workflow
 
 Copy
-[`collector/ci/publish-build.yml`](https://github.com/addisdev/fleet-runner/blob/main/collector/ci/publish-build.yml)
+[`collector/ci/publish-build.yml`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/ci/publish-build.yml)
 into your app repository as `.github/workflows/publish-build.yml` and change the
 three values marked `CHANGE ME`.
 
@@ -153,7 +153,7 @@ is empty, dropped with a `warnings` entry in the reply.
 collector records the build string the published artifact carries.
 
 Put it in
-[`scripts/seed-schedules.ts`](https://github.com/addisdev/fleet-runner/blob/main/collector/scripts/seed-schedules.ts)
+[`scripts/seed-schedules.ts`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/scripts/seed-schedules.ts)
 rather than only in the database, and `npm run seed:schedules`. That is
 idempotent and preserves the on/off state of anything already there.
 

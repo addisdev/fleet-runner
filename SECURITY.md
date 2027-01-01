@@ -10,7 +10,7 @@ That is the default posture, not an oversight, and **"there is no
 authentication" on a default install is not a vulnerability report.**
 `FLEET_AUTH=tokens` turns on scoped bearer tokens for the control API, and
 `fleet mcp --http` puts an OAuth resource server in front of it for remote MCP
-clients; see [Authentication](https://addisdev.github.io/fleet-runner/deploy/auth/).
+clients; see [Authentication](https://fleet.taylab.tech/deploy/auth/).
 With auth off, the network is the access control:
 `FLEET_BIND` decides which network, and setting it to loopback plus a tailnet
 address is the configuration the documentation recommends.
@@ -87,7 +87,7 @@ alone.
 ## Reporting
 
 Use GitHub's private advisory form:
-**[Report a vulnerability](https://github.com/addisdev/fleet-runner/security/advisories/new)**.
+**[Report a vulnerability](https://github.com/taylab-studio/fleet-runner/security/advisories/new)**.
 
 Please do not open a public issue for something in the in-scope list above.
 

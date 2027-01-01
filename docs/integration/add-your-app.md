@@ -17,7 +17,7 @@ The defaults are `examples/flows` and `examples/web-specs`, resolved from the
 directory the collector and executor run in, which is `collector/` for
 `npm start`. Set the overrides to keep your own flows and specs outside the
 checkout.
-[`examples/`](https://github.com/addisdev/fleet-runner/tree/main/collector/examples)
+[`examples/`](https://github.com/taylab-studio/fleet-runner/tree/main/collector/examples)
 has working versions of each, including a neutral `fleetrunner/smoke.yaml` you
 can copy as a starting point.
 
@@ -167,7 +167,7 @@ curl -s -X POST http://fleet-host.local:8788/api/jobs/preview-targets \
 ## Blocking a pull request
 
 Copy
-[`collector/ci/example-workflow.yml`](https://github.com/addisdev/fleet-runner/blob/main/collector/ci/example-workflow.yml)
+[`collector/ci/example-workflow.yml`](https://github.com/taylab-studio/fleet-runner/blob/main/collector/ci/example-workflow.yml)
 into your app repository. It builds, then calls `ci-enqueue`, which exits
 non-zero on a red suite — so the check fails whether or not [commit
 statuses](index.md#commit-statuses) are armed.

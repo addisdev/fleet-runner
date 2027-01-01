@@ -1,12 +1,12 @@
 # Install on macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.sh | sh
 ```
 
 !!! note "What has been run"
 
-    The script downloads the latest [release](https://github.com/addisdev/fleet-runner/releases)
+    The script downloads the latest [release](https://github.com/taylab-studio/fleet-runner/releases)
     and refuses it unless it matches `SHASUMS256.txt`. It has been exercised
     against locally built archives -- checksum verified, a tampered archive
     refused, a re-install leaving `config.json` and `data/` intact -- and run
@@ -31,7 +31,7 @@ release. On macOS/arm64 this is the path that has been watched to work end to
 end.
 
 ```bash
-git clone https://github.com/addisdev/fleet-runner
+git clone https://github.com/taylab-studio/fleet-runner
 cd fleet-runner
 
 npm --prefix collector install

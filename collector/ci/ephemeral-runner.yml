@@ -80,7 +80,7 @@ jobs:
       # installed from a registry, because it is not published to one.
       - name: Fetch the machine agent
         run: |
-          git clone --depth 1 https://github.com/addisdev/fleet-runner.git /tmp/fleet
+          git clone --depth 1 https://github.com/taylab-studio/fleet-runner.git /tmp/fleet
           npm --prefix /tmp/fleet/runner-machine ci
 
       # Registers, claims the build job for this commit, publishes the

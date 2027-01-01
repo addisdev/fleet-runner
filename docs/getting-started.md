@@ -14,19 +14,19 @@ seen the loop work.
 ## 1. Get `fleet`
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.sh | sh
 ```
 
-That downloads the latest [release](https://github.com/addisdev/fleet-runner/releases),
+That downloads the latest [release](https://github.com/taylab-studio/fleet-runner/releases),
 refuses it unless its checksum matches, and unpacks it into `~/.fleet`. It
 prints the `PATH` line to add if `~/.fleet/bin` is not already on it. On
 Windows the command is
-`irm https://raw.githubusercontent.com/addisdev/fleet-runner/main/install.ps1 | iex`.
+`irm https://raw.githubusercontent.com/taylab-studio/fleet-runner/main/install.ps1 | iex`.
 
 ??? note "Or build from a checkout"
 
     ```bash
-    git clone https://github.com/addisdev/fleet-runner
+    git clone https://github.com/taylab-studio/fleet-runner
     cd fleet-runner
     npm --prefix collector install
     npm --prefix runner-machine install

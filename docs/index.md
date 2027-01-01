@@ -108,7 +108,7 @@ LAN or a tailnet, and anyone who can reach it can enqueue a job. Scoped tokens
 and an audit log are opt-in with `FLEET_AUTH=tokens`
 ([Authentication](deploy/auth.md)); the default does not change. This is stated
 as a posture rather than apologised for, and [the security
-policy](https://github.com/addisdev/fleet-runner/blob/main/SECURITY.md)
+policy](https://github.com/taylab-studio/fleet-runner/blob/main/SECURITY.md)
 describes what that does and does not cover. Do not put it on the internet.
 
 ## Where things live
@@ -117,26 +117,26 @@ The code is one repository with eight components that ship independently and
 share no code, only the protocol.
 
 One brain --
-[`collector/`](https://github.com/addisdev/fleet-runner/tree/main/collector),
+[`collector/`](https://github.com/taylab-studio/fleet-runner/tree/main/collector),
 which also holds the host executor, the [exploratory QA](explore/index.md)
 workload, and the browser runner it serves at `/runner`.
 
 Five runners, in five languages, sharing not one line:
-[`runner-android/`](https://github.com/addisdev/fleet-runner/tree/main/runner-android)
+[`runner-android/`](https://github.com/taylab-studio/fleet-runner/tree/main/runner-android)
 (Kotlin),
-[`runner-ios/`](https://github.com/addisdev/fleet-runner/tree/main/runner-ios)
+[`runner-ios/`](https://github.com/taylab-studio/fleet-runner/tree/main/runner-ios)
 (Swift),
-[`runner-machine/`](https://github.com/addisdev/fleet-runner/tree/main/runner-machine)
+[`runner-machine/`](https://github.com/taylab-studio/fleet-runner/tree/main/runner-machine)
 (TypeScript),
-[`collector/runner-web/`](https://github.com/addisdev/fleet-runner/tree/main/collector/runner-web)
+[`collector/runner-web/`](https://github.com/taylab-studio/fleet-runner/tree/main/collector/runner-web)
 (JavaScript) and
-[`runner-roku/`](https://github.com/addisdev/fleet-runner/tree/main/runner-roku)
+[`runner-roku/`](https://github.com/taylab-studio/fleet-runner/tree/main/runner-roku)
 (BrightScript, compiled in CI and never run on a Roku -- see [platforms](platforms.md)).
 
 And two front doors:
-[`fleet/`](https://github.com/addisdev/fleet-runner/tree/main/fleet), the CLI
+[`fleet/`](https://github.com/taylab-studio/fleet-runner/tree/main/fleet), the CLI
 behind `fleet up`, and
-[`desktop/`](https://github.com/addisdev/fleet-runner/tree/main/desktop), a
+[`desktop/`](https://github.com/taylab-studio/fleet-runner/tree/main/desktop), a
 menu-bar app around it that CI compiles on macOS and launches on Linux, and
 that has never run on a Mac.
 

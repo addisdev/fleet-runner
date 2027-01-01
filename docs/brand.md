@@ -45,7 +45,7 @@ same line at a quarter of the size, not a different drawing.
 The docs site uses Inter and JetBrains Mono, which is what Material ships and
 what its layout is tuned for. Generated assets use the pairing above, from the
 copies in `figures/fonts/` — both families are SIL OFL, and
-[`figures/fonts/NOTICE.md`](https://github.com/addisdev/fleet-runner/blob/main/docs/figures/fonts/NOTICE.md)
+[`figures/fonts/NOTICE.md`](https://github.com/taylab-studio/fleet-runner/blob/main/docs/figures/fonts/NOTICE.md)
 says so properly.
 
 Numbers that line up in a column get `font-variant-numeric: tabular-nums`. A
@@ -58,7 +58,7 @@ Everything is rendered from source rather than drawn by hand, so it can be
 regenerated when the mark changes.
 
 The figures — the banner, the social card, the architecture diagram — are
-HTML files in [`docs/figures/`](https://github.com/addisdev/fleet-runner/tree/main/docs/figures),
+HTML files in [`docs/figures/`](https://github.com/taylab-studio/fleet-runner/tree/main/docs/figures),
 one per figure, each an inline SVG on the brand's tokens from `figures/brand.css`
 with the device outlines from `figures/symbols.js`. `npm run assets` in
 `collector/` opens each one in headless Chromium and screenshots it at 2× into

@@ -212,7 +212,7 @@ async function installSystemd(command: string, args: string[]): Promise<number> 
   const unit = `[Unit]
 Description=Fleet Runner
 # Written by \`fleet service install\` on ${new Date().toISOString()}.
-Documentation=https://addisdev.github.io/fleet-runner/
+Documentation=https://fleet.taylab.tech/
 After=network-online.target
 Wants=network-online.target
 
