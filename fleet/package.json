@@ -22,10 +22,10 @@
     "test": "tsc --noEmit && node --import tsx --test test/*.test.ts"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.1",
-    "@types/node": "^24.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
-    "tsx": "^4.20.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.0"
   },
   "allowScripts": {
